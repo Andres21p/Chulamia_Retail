@@ -1,0 +1,1 @@
+//Manejador centralizado de errores
