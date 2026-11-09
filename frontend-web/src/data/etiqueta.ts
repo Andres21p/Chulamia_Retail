@@ -1,0 +1,268 @@
+// Etiquetas de simulación
+// src/data/etiqueta.ts
+
+import type { Impresora, PlantillaEtiqueta, TrabajoEtiquetas } from '../types/etiqueta';
+
+export const impresorasSimuladas: Impresora[] = [
+  {
+    id: 'imp-01',
+    sucursalId: '1', // Sucursal Centro
+    nombre: 'Zebra ZD421 (Mostrador Principal)',
+    conexion: 'usb',
+    dpi: 203,
+    activa: true,
+  },
+  {
+    id: 'imp-02',
+    sucursalId: '1', // Sucursal Centro
+    nombre: 'Bixolon SLP-TX400 (Almacén)',
+    conexion: 'red',
+    dpi: 300,
+    activa: true,
+  },
+  {
+    id: 'imp-03',
+    sucursalId: '2', // Sucursal Plaza Sur
+    nombre: 'TSC Alpha-3R Portátil',
+    conexion: 'bluetooth',
+    dpi: 203,
+    activa: true,
+  },
+  {
+    id: 'imp-04',
+    sucursalId: '2', // Sucursal Plaza Sur
+    nombre: 'Godex RT700i (Reserva)',
+    conexion: 'red',
+    dpi: 300,
+    activa: false,
+  },
+];
+
+export const plantillasSimuladas: PlantillaEtiqueta[] = [
+  {
+    id: 'plant-50x25',
+    nombre: 'Etiqueta Estándar de Ropa / Accesorios',
+    tipoRollo: 'Térmico Directo 50x25mm',
+    anchoMm: 50,
+    altoMm: 25,
+    margenMm: 2,
+    simbologia: 'Code 128',
+    orientacion: 'apaisada',
+    perfilTermico: 'Estándar 203 dpi',
+    creadaPor: 'Admin Boutique',
+    creadoEn: '2026-01-15T09:00:00.000Z',
+    elementos: [
+      {
+        id: 'elem-1',
+        tipo: 'nombre_producto',
+        xMm: 3,
+        yMm: 3,
+        anchoMm: 44,
+        altoMm: 5,
+        tamanioFuente: 9,
+        negrita: true,
+        alineacion: 'izquierda',
+      },
+      {
+        id: 'elem-2',
+        tipo: 'sku',
+        xMm: 3,
+        yMm: 9,
+        anchoMm: 25,
+        altoMm: 4,
+        tamanioFuente: 7,
+        negrita: false,
+        alineacion: 'izquierda',
+      },
+      {
+        id: 'elem-3',
+        tipo: 'precio',
+        xMm: 30,
+        yMm: 9,
+        anchoMm: 17,
+        altoMm: 6,
+        tamanioFuente: 11,
+        negrita: true,
+        alineacion: 'derecha',
+      },
+      {
+        id: 'elem-4',
+        tipo: 'codigo_barras',
+        xMm: 3,
+        yMm: 15,
+        anchoMm: 44,
+        altoMm: 8,
+        mostrarTextoCodigo: true,
+      },
+    ],
+  },
+  {
+    id: 'plant-30x20',
+    nombre: 'Etiqueta Pequeña para Cosméticos y Labiales',
+    tipoRollo: 'Polipropileno Térmico 30x20mm',
+    anchoMm: 30,
+    altoMm: 20,
+    margenMm: 1.5,
+    simbologia: 'EAN-13',
+    orientacion: 'vertical',
+    perfilTermico: 'Alta Definición 300 dpi',
+    creadaPor: 'Encargada de Inventario',
+    creadoEn: '2026-02-01T11:20:00.000Z',
+    elementos: [
+      {
+        id: 'elem-10',
+        tipo: 'nombre_producto',
+        xMm: 2,
+        yMm: 2,
+        anchoMm: 26,
+        altoMm: 4,
+        tamanioFuente: 7,
+        negrita: true,
+        alineacion: 'centro',
+      },
+      {
+        id: 'elem-11',
+        tipo: 'precio',
+        xMm: 2,
+        yMm: 6,
+        anchoMm: 26,
+        altoMm: 5,
+        tamanioFuente: 9,
+        negrita: true,
+        alineacion: 'centro',
+      },
+      {
+        id: 'elem-12',
+        tipo: 'codigo_barras',
+        xMm: 2,
+        yMm: 11,
+        anchoMm: 26,
+        altoMm: 7,
+        mostrarTextoCodigo: true,
+      },
+    ],
+  },
+  {
+    id: 'plant-qr-promos',
+    nombre: 'Etiqueta Cuadrada con QR (Promociones VIP)',
+    tipoRollo: 'Papel Satinado 40x40mm',
+    anchoMm: 40,
+    altoMm: 40,
+    margenMm: 2,
+    simbologia: 'QR Code',
+    orientacion: 'apaisada',
+    creadaPor: 'Marketing Team',
+    creadoEn: '2026-02-18T16:45:00.000Z',
+    elementos: [
+      {
+        id: 'elem-20',
+        tipo: 'texto',
+        xMm: 2,
+        yMm: 3,
+        anchoMm: 36,
+        altoMm: 4,
+        contenido: 'CHULA BOUTIQUE VIP',
+        tamanioFuente: 8,
+        negrita: true,
+        alineacion: 'centro',
+      },
+      {
+        id: 'elem-21',
+        tipo: 'codigo_barras',
+        xMm: 10,
+        yMm: 8,
+        anchoMm: 20,
+        altoMm: 20,
+        mostrarTextoCodigo: false,
+      },
+      {
+        id: 'elem-22',
+        tipo: 'precio',
+        xMm: 2,
+        yMm: 30,
+        anchoMm: 36,
+        altoMm: 6,
+        tamanioFuente: 12,
+        negrita: true,
+        alineacion: 'centro',
+      },
+    ],
+  },
+];
+
+export const trabajosEtiquetasSimulados: TrabajoEtiquetas[] = [
+  {
+    id: 'trab-1001',
+    plantillaId: 'plant-50x25',
+    impresoraId: 'imp-01',
+    usuarioId: 'usr-01', // Corresponde al usuario activo en boutique
+    origen: 'catalogo',
+    estado: 'impreso',
+    totalEtiquetas: 20,
+    items: [
+      {
+        id: 'item-1',
+        trabajoId: 'trab-1001',
+        productoId: 'prod-101', // Labial Mate Terciopelo
+        cantidad: 12,
+        productoNombre: 'Labial Mate Terciopelo (Rojo Pasión 04)',
+        sku: 'MAQ-LAB-001',
+        precioNormal: 299.00,
+      },
+      {
+        id: 'item-2',
+        trabajoId: 'trab-1001',
+        productoId: 'prod-103', // Sérum Vitamina C
+        cantidad: 8,
+        productoNombre: 'Sérum Iluminador Vit C 50ml',
+        sku: 'SKI-SER-003',
+        precioNormal: 649.00,
+      },
+    ],
+    creadoEn: '2026-03-01T09:15:00.000Z',
+    impresoEn: '2026-03-01T09:16:30.000Z',
+  },
+  {
+    id: 'trab-1002',
+    plantillaId: 'plant-30x20',
+    impresoraId: 'imp-03',
+    usuarioId: 'usr-02',
+    origen: 'manual',
+    estado: 'en_cola',
+    totalEtiquetas: 5,
+    items: [
+      {
+        id: 'item-3',
+        trabajoId: 'trab-1002',
+        productoId: 'prod-102', // Base de Maquillaje
+        cantidad: 5,
+        productoNombre: 'Base Fluida Cobertura Total (Beige Warm 02)',
+        sku: 'MAQ-BAS-002',
+        precioNormal: 580.00,
+      },
+    ],
+    creadoEn: '2026-03-01T11:40:00.000Z',
+  },
+  {
+    id: 'trab-1003',
+    plantillaId: 'plant-50x25',
+    impresoraId: 'imp-02',
+    usuarioId: 'usr-01',
+    origen: 'archivo',
+    archivoOrigen: 'lote_reetiquetado_ropa_marzo.csv',
+    estado: 'error',
+    totalEtiquetas: 10,
+    items: [
+      {
+        id: 'item-4',
+        trabajoId: 'trab-1003',
+        productoId: 'prod-105', // Vestido Lino
+        cantidad: 10,
+        productoNombre: 'Vestido Midi Camisero Lino (Terracota M)',
+        sku: 'ROP-VES-005',
+        precioNormal: 980.00,
+      },
+    ],
+    creadoEn: '2026-03-01T12:10:00.000Z',
+  },
+];
