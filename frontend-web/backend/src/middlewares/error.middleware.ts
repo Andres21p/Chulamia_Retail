@@ -20,7 +20,7 @@ export function errorMiddleware(
   res: Response,
   _next: NextFunction,
 ): void {
-  void _next; // Mantiene los 4 parámetros que exige Express sin advertencias de TS
+  void _next;
 
   if (err instanceof AppError) {
     res.status(err.statusCode).json({ mensaje: err.message });
