@@ -24,7 +24,7 @@ import MovimientoStockModal from "../components/inventario/MovimientoStockModal"
 // Cuando conectes el login, puedes obtenerlos desde tu sistema de autenticación.
 const SUCURSAL_ID = "11111111-1111-1111-1111-111111111111";
 const USUARIO_ID = "22222222-2222-2222-2222-222222222222";
-const CATEGORIA_DEFAULT_ID = "33333333-3333-3333-3333-333333333333";
+const CATEGORIA_DEFAULT_ID = "a0000000-0000-4000-8000-000000000001"; // Maquillaje y Cosméticos
 
 // Formulario inicial
 const FORM_INICIAL: ProductoFormInput = {
@@ -108,8 +108,6 @@ export const InventarioPage = () => {
 
   const categoriasDisponibles = useMemo(() => {
     const mapa = new Map<string, string>();
-
-    mapa.set(CATEGORIA_DEFAULT_ID, "Labiales (General)");
 
     for (const producto of productos) {
       if (producto.categoriaId && producto.categoriaNombre) {
