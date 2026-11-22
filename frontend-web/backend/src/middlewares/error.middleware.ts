@@ -43,6 +43,13 @@ export function errorMiddleware(
     return;
   }
 
+  if (mysqlErr.code === "ER_ROW_IS_REFERENCED_2") {
+    res.status(409).json({
+      mensaje: "No se puede borrar porque tiene registros relacionados. Desactívalo en lugar de borrarlo.",
+    });
+    return;
+  }
+
   if (mysqlErr.code === "ER_CHECK_CONSTRAINT_VIOLATED") {
     res.status(400).json({
       mensaje: "Los valores enviados incumplen las reglas de validación.",

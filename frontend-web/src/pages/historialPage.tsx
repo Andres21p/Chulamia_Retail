@@ -1,244 +1,403 @@
-import React, { useState } from 'react';
-import { X, Printer, CheckCircle, Receipt } from 'lucide-react';
-import { ventasSimuladas, pagosSimulados, turnosSimulados } from '../data/venta';
-import type { Venta } from '../types/venta';
+// Historial de ventas y cierres de caja (datos reales). Sin IVA.
+import { useEffect, useState } from 'react';
+import { CalendarDays, Lock, Loader2, Printer, Receipt, Unlock, X } from 'lucide-react';
+import type { CierreConTurno, TicketVenta, VentaResumen } from '../types/venta';
+import { NOMBRE_METODO_PAGO } from '../types/venta';
+import { obtenerTicket, obtenerVentas } from '../services/ventaApi';
+import { obtenerCierres } from '../services/turnoApi';
+import { obtenerSucursales, type SucursalResumen } from '../services/etiquetaApi';
+import { usePuedeCambiarSucursal, useUsuario } from '../store/useAuthStore';
+import { useShiftStore } from '../store/useShiftStore';
+import { dinero, hora, hoyLocal } from '../components/caja/formato';
+import CerrarCajaModal from '../components/caja/CerrarCajaModal';
+import AbrirCajaModal from '../components/caja/AbrirCajaModal';
+import { imprimirTicket } from '../components/pos/imprimirTicket';
 
-// Mapa auxiliar para mostrar los nombres de clientes simulados basados en su ID
-const CLIENTES_MAP: Record<string, { nombre: string; tipo?: string }> = {
-  'cli-vip-01': { nombre: 'Mariana López', tipo: 'Chula VIP (-10%)' },
-  'cli-02': { nombre: 'Sofía Ramírez', tipo: 'Cliente Frecuente' },
-  'cli-vip-02': { nombre: 'Valentina Gómez', tipo: 'Chula VIP (-10%)' },
-};
+function pedirDatos(fecha: string, sucursalId?: string) {
+  return Promise.all([obtenerVentas(fecha, sucursalId), obtenerCierres(fecha, sucursalId)]);
+}
 
-export const HistorialPage: React.FC = () => {
-  const [selectedTicket, setSelectedTicket] = useState<Venta | null>(null);
-  const [cajaCerrada, setCajaCerrada] = useState(false);
+function Diferencia({ valor }: { valor: number }) {
+  const c = Math.round(valor * 100);
+  if (c === 0) return <span className="text-emerald-700">Cuadró</span>;
+  return c > 0 ? (
+    <span className="text-amber-700">Sobraron {dinero(valor)}</span>
+  ) : (
+    <span className="text-rose-700">Faltaron {dinero(-valor)}</span>
+  );
+}
 
-  // 1. Obtener el turno actual (ej. turno matutino)
-  const turnoActual = turnosSimulados.find((t) => t.id === 'turno-101');
+export function HistorialPage() {
+  const usuario = useUsuario();
+  const puedeCambiarSucursal = usePuedeCambiarSucursal();
+  const estadoCaja = useShiftStore((s) => s.estado);
+  const resumenCaja = useShiftStore((s) => s.resumen);
+  const recargarCaja = useShiftStore((s) => s.cargar);
 
-  // 2. Cálculos dinámicos de los pagos correspondientes al turno/ventas
-  const totalEfectivo = pagosSimulados
-    .filter((p) => p.metodo === 'efectivo')
-    .reduce((acc, p) => acc + p.monto, 0);
+  const [fecha, setFecha] = useState(hoyLocal);
+  const [sucursales, setSucursales] = useState<SucursalResumen[]>([]);
+  const [sucursalElegida, setSucursalElegida] = useState<string>('');
+  const [ventas, setVentas] = useState<VentaResumen[]>([]);
+  const [cierres, setCierres] = useState<CierreConTurno[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
+  const [ticket, setTicket] = useState<TicketVenta | null>(null);
+  const [abriendoTicket, setAbriendoTicket] = useState<string | null>(null);
+  const [modalCaja, setModalCaja] = useState<'cerrar' | 'abrir' | null>(null);
+  const [version, setVersion] = useState(0); // para volver a consultar
 
-  const totalTarjeta = pagosSimulados
-    .filter((p) => p.metodo === 'tarjeta')
-    .reduce((acc, p) => acc + p.monto, 0);
+  const sucursalConsulta = sucursalElegida || undefined;
+  const esMiSucursalHoy =
+    (!sucursalElegida || sucursalElegida === usuario?.sucursalId) && fecha === hoyLocal();
 
-  const totalTransferencia = pagosSimulados
-    .filter((p) => p.metodo === 'transferencia_qr')
-    .reduce((acc, p) => acc + p.monto, 0);
+  // Lista de sucursales (solo admin y gerente)
+  useEffect(() => {
+    if (!puedeCambiarSucursal) return;
+    let vigente = true;
+    obtenerSucursales()
+      .then((lista) => vigente && setSucursales(lista))
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, [puedeCambiarSucursal]);
 
-  const totalVentas = totalEfectivo + totalTarjeta + totalTransferencia;
+  // Ventas y cierres del día elegido
+  useEffect(() => {
+    let vigente = true;
+    pedirDatos(fecha, sucursalConsulta)
+      .then(([listaVentas, listaCierres]) => {
+        if (!vigente) return;
+        setVentas(listaVentas);
+        setCierres(listaCierres);
+        setError('');
+      })
+      .catch((err: unknown) => {
+        if (vigente) setError(err instanceof Error ? err.message : 'No se pudo cargar el historial.');
+      })
+      .finally(() => {
+        if (vigente) setCargando(false);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [fecha, sucursalConsulta, version]);
 
-  const handleCerrarCaja = () => {
-    if (window.confirm(`¿Confirmar cierre de caja por $${totalVentas.toFixed(2)}?`)) {
-      setCajaCerrada(true);
+  // Totales de la caja al día al entrar a la página
+  useEffect(() => {
+    void recargarCaja();
+  }, [recargarCaja]);
+
+  // Si la caja se abre o se cierra (desde aquí o desde el encabezado),
+  // se vuelven a consultar ventas y cierres
+  useEffect(
+    () =>
+      useShiftStore.subscribe((actual, anterior) => {
+        if (actual.resumen?.turno.id !== anterior.resumen?.turno.id) {
+          setVersion((v) => v + 1);
+        }
+      }),
+    []
+  );
+
+  const abrirTicket = async (ventaId: string) => {
+    setAbriendoTicket(ventaId);
+    try {
+      setTicket(await obtenerTicket(ventaId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo abrir el ticket.');
+    } finally {
+      setAbriendoTicket(null);
     }
   };
+
+  const completadas = ventas.filter((v) => v.estado === 'completada');
+  const totalDia = completadas.reduce((s, v) => s + Math.round(v.total * 100), 0) / 100;
 
   return (
     <div className="min-h-screen bg-pink-50/30 font-sans text-slate-800">
       <main className="mx-auto max-w-7xl px-6 py-8">
-        {/* Titulo y Botón Superior */}
-        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Título y filtros */}
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="font-serif text-3xl font-bold text-slate-900">
-              Historial de Ventas y Cierre de Caja
-            </h1>
-            {turnoActual && (
-              <p className="mt-1 text-sm text-slate-500">
-                Fondo inicial: ${turnoActual.fondoInicial.toFixed(2)}
-              </p>
-            )}
+            <h1 className="font-serif text-3xl font-bold text-slate-900">Historial de Ventas y Cierre de Caja</h1>
+            <p className="mt-1 text-sm text-slate-500">
+              {completadas.length} {completadas.length === 1 ? 'ticket' : 'tickets'} · {dinero(totalDia)} vendidos
+            </p>
           </div>
-          <button
-            onClick={handleCerrarCaja}
-            disabled={cajaCerrada || ventasSimuladas.length === 0}
-            className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors ${
-              cajaCerrada
-                ? 'bg-emerald-600 cursor-not-allowed'
-                : 'bg-pink-900/80 hover:bg-pink-900'
-            }`}
-          >
-            {cajaCerrada ? (
-              <>
-                <CheckCircle className="h-4 w-4" />
-                Caja Cerrada
-              </>
-            ) : (
-              'Cerrar Caja'
+
+          <div className="flex flex-wrap items-center gap-2">
+            {puedeCambiarSucursal && sucursales.length > 1 && (
+              <select
+                value={sucursalElegida || usuario?.sucursalId || ''}
+                onChange={(e) => {
+                  setCargando(true);
+                  setSucursalElegida(e.target.value);
+                }}
+                aria-label="Sucursal"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium focus:border-[#B82B6E] focus:outline-none"
+              >
+                {sucursales.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.nombre}
+                  </option>
+                ))}
+              </select>
             )}
-          </button>
+            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+              <CalendarDays className="h-4 w-4 text-slate-400" />
+              <input
+                type="date"
+                value={fecha}
+                max={hoyLocal()}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  setCargando(true);
+                  setFecha(e.target.value);
+                }}
+                aria-label="Fecha"
+                className="bg-transparent focus:outline-none"
+              />
+            </label>
+          </div>
         </div>
 
-        {/* Layout Principal: Transacciones + Resumen de Cierre */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          
-          {/* Columna Izquierda: Tabla de Transacciones */}
-          <div className="lg:col-span-8 rounded-2xl border border-pink-100 bg-white/80 p-6 shadow-sm backdrop-blur-xs">
-            <div className="mb-6 flex items-center justify-between">
-              <h2 className="font-serif text-xl font-bold text-slate-800 flex items-center gap-2">
-                <Receipt className="h-5 w-5 text-pink-700" />
-                Transacciones Registradas
-              </h2>
-            </div>
+        {error && (
+          <div role="alert" className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+            {error}
+          </div>
+        )}
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-pink-100/60 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                    <th className="pb-3">Ticket</th>
-                    <th className="pb-3">Cliente</th>
-                    <th className="pb-3 text-center">Estado</th>
-                    <th className="pb-3 text-right">Total</th>
-                    <th className="pb-3 text-right">Revisión</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-pink-50">
-                  {ventasSimuladas.map((venta) => {
-                    const infoCliente = venta.clienteId ? CLIENTES_MAP[venta.clienteId] : null;
-                    return (
-                      <tr key={venta.id} className="group hover:bg-pink-50/40 transition-colors">
-                        <td className="py-4 font-bold text-slate-800">{venta.folio}</td>
-                        <td className="py-4 text-slate-600">
-                          <div>{infoCliente ? infoCliente.nombre : 'Público General'}</div>
-                          {infoCliente?.tipo && (
-                            <span className="text-[11px] text-pink-600 font-medium">
-                              {infoCliente.tipo}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Transacciones */}
+          <div className="rounded-2xl border border-pink-100 bg-white/80 p-6 shadow-sm backdrop-blur-xs lg:col-span-8">
+            <h2 className="mb-6 flex items-center gap-2 font-serif text-xl font-bold text-slate-800">
+              <Receipt className="h-5 w-5 text-pink-700" />
+              Transacciones Registradas
+            </h2>
+
+            {cargando ? (
+              <p className="py-10 text-center text-sm text-slate-500 animate-pulse">Cargando ventas...</p>
+            ) : ventas.length === 0 ? (
+              <p className="py-10 text-center text-sm text-slate-500">No hay ventas registradas este día.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-pink-100/60 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <th className="pb-3">Ticket</th>
+                      <th className="pb-3">Hora</th>
+                      <th className="pb-3">Atendió</th>
+                      <th className="pb-3">Pago</th>
+                      <th className="pb-3 text-right">Total</th>
+                      <th className="pb-3 text-right">Revisión</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-pink-50">
+                    {ventas.map((venta) => (
+                      <tr key={venta.id} className="group transition-colors hover:bg-pink-50/40">
+                        <td className="py-4">
+                          <div className="font-bold text-slate-800">{venta.folio}</div>
+                          {venta.estado !== 'completada' && (
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                              {venta.estado}
                             </span>
                           )}
                         </td>
-                        <td className="py-4 text-center">
-                          <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                            venta.estado === 'completada' ? 'bg-emerald-100/60 text-emerald-800' :
-                            venta.estado === 'suspendida' ? 'bg-amber-100/60 text-amber-800' :
-                            'bg-slate-100 text-slate-800'
-                          }`}>
-                            {venta.estado}
-                          </span>
+                        <td className="py-4 text-slate-600">{hora(venta.creadaEn)}</td>
+                        <td className="py-4 text-slate-600">
+                          <div>{venta.cajeroNombre}</div>
+                          <div className="text-[11px] text-slate-400">Turno {venta.turnoNombre}</div>
                         </td>
-                        <td className="py-4 text-right font-bold text-slate-900">
-                          ${venta.total.toFixed(2)}
+                        <td className="py-4 text-xs text-slate-600">
+                          {venta.metodos.map((m) => NOMBRE_METODO_PAGO[m]).join(' + ')}
+                        </td>
+                        <td className="py-4 text-right">
+                          <div className="font-bold text-slate-900">{dinero(venta.total)}</div>
+                          <div className="text-[11px] text-slate-400">
+                            {venta.articulos} {venta.articulos === 1 ? 'pieza' : 'piezas'}
+                          </div>
                         </td>
                         <td className="py-4 text-right">
                           <button
-                            onClick={() => setSelectedTicket(venta)}
-                            className="text-xs font-semibold text-pink-700 underline underline-offset-2 hover:text-pink-900 transition-colors"
+                            onClick={() => void abrirTicket(venta.id)}
+                            disabled={abriendoTicket !== null}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-pink-700 underline underline-offset-2 transition-colors hover:text-pink-900 disabled:opacity-50"
                           >
+                            {abriendoTicket === venta.id && <Loader2 className="h-3 w-3 animate-spin" />}
                             Revisar ticket
                           </button>
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
-          {/* Columna Derecha: Tarjeta Cierre de Caja */}
-          <div className="lg:col-span-4 rounded-2xl border border-pink-100 bg-white/80 p-6 shadow-sm backdrop-blur-xs flex flex-col justify-between">
-            <div>
-              <h2 className="font-serif text-xl font-bold text-slate-900">Cierre de caja</h2>
-              <p className="mt-0.5 text-xs text-slate-400">{turnoActual?.nombre || 'Turno Actual'}</p>
+          {/* Caja */}
+          <div className="space-y-6 lg:col-span-4">
+            {esMiSucursalHoy && estadoCaja !== 'sin_sucursal' && (
+              <div className="flex flex-col rounded-2xl border border-pink-100 bg-white/80 p-6 shadow-sm backdrop-blur-xs">
+                <h2 className="font-serif text-xl font-bold text-slate-900">Cierre de caja</h2>
 
-              <div className="mt-6 space-y-3 text-sm">
-                <div className="flex justify-between text-slate-600">
-                  <span>Efectivo</span>
-                  <span className="font-semibold text-slate-800">${totalEfectivo.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>Tarjeta</span>
-                  <span className="font-semibold text-slate-800">${totalTarjeta.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>Transf. / QR</span>
-                  <span className="font-semibold text-slate-800">${totalTransferencia.toFixed(2)}</span>
-                </div>
+                {estadoCaja === 'abierta' && resumenCaja ? (
+                  <>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      Turno {resumenCaja.turno.nombre} · desde {hora(resumenCaja.turno.abiertoEn)} ·{' '}
+                      {resumenCaja.turno.usuarioNombre}
+                    </p>
+                    <div className="mt-6 space-y-3 text-sm">
+                      <div className="flex justify-between text-slate-600">
+                        <span>Fondo inicial</span>
+                        <span className="font-semibold text-slate-800">{dinero(resumenCaja.turno.fondoInicial)}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Efectivo</span>
+                        <span className="font-semibold text-slate-800">{dinero(resumenCaja.totalEfectivo)}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Tarjeta</span>
+                        <span className="font-semibold text-slate-800">{dinero(resumenCaja.totalTarjeta)}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Transf. / QR</span>
+                        <span className="font-semibold text-slate-800">{dinero(resumenCaja.totalTransferencia)}</span>
+                      </div>
+                    </div>
+                    <div className="mt-6 border-t border-pink-100 pt-4">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                        Total ingresos del turno
+                      </span>
+                      <div className="mt-1 font-serif text-4xl font-extrabold text-pink-700">
+                        {dinero(resumenCaja.totalVentas)}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setModalCaja('cerrar')}
+                      className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-pink-900/80 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-pink-900"
+                    >
+                      <Lock className="h-4 w-4" />
+                      Cerrar caja
+                    </button>
+                  </>
+                ) : estadoCaja === 'cerrada' ? (
+                  <>
+                    <p className="mt-2 text-sm text-slate-500">La caja está cerrada.</p>
+                    <button
+                      onClick={() => setModalCaja('abrir')}
+                      className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Unlock className="h-4 w-4" />
+                      Abrir caja
+                    </button>
+                  </>
+                ) : (
+                  <p className="mt-2 text-sm text-slate-500 animate-pulse">Consultando caja...</p>
+                )}
               </div>
-            </div>
+            )}
 
-            <div className="mt-8 border-t border-pink-100 pt-4">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Ingresos</span>
-              <div className="mt-1 font-serif text-4xl font-extrabold text-pink-700">
-                ${totalVentas.toFixed(2)}
-              </div>
+            {/* Cierres del día */}
+            <div className="rounded-2xl border border-pink-100 bg-white/80 p-6 shadow-sm backdrop-blur-xs">
+              <h2 className="font-serif text-lg font-bold text-slate-900">Cierres del día</h2>
+              {cierres.length === 0 ? (
+                <p className="mt-2 text-sm text-slate-500">Sin cierres de caja este día.</p>
+              ) : (
+                <ul className="mt-4 space-y-4">
+                  {cierres.map((c) => (
+                    <li key={c.id} className="rounded-xl border border-slate-100 p-3 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-slate-800">Turno {c.turnoNombre}</span>
+                        <span className="font-bold text-slate-900">{dinero(c.totalTurno)}</span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        {hora(c.abiertoEn)} – {hora(c.cerradoEn)} · abrió {c.abiertoPor} · cerró {c.usuarioNombre}
+                      </p>
+                      <div className="mt-2 grid grid-cols-3 gap-1 text-[11px] text-slate-500">
+                        <span>Efe. {dinero(c.totalEfectivo)}</span>
+                        <span>Tar. {dinero(c.totalTarjeta)}</span>
+                        <span>Tra. {dinero(c.totalTransferencia)}</span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between text-xs">
+                        <span className="text-slate-500">
+                          Contado {dinero(c.efectivoContado)} de {dinero(c.efectivoEsperado)}
+                        </span>
+                        <span className="font-semibold">
+                          <Diferencia valor={c.diferencia} />
+                        </span>
+                      </div>
+                      {c.notas && <p className="mt-1 text-[11px] italic text-slate-500">“{c.notas}”</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         </div>
       </main>
 
-      {/* 2. MODAL DE DETALLE DE TICKET */}
-      {selectedTicket && (
+      {/* Detalle del ticket */}
+      {ticket && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md animate-in fade-in zoom-in-95 duration-150 rounded-3xl bg-white p-6 shadow-2xl">
-            
-            {/* Header del Modal */}
+          <div className="flex max-h-[90vh] w-full max-w-md flex-col rounded-3xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="font-serif text-2xl font-bold text-slate-900">
-                  Ticket <span className="text-slate-500 font-sans text-xl">{selectedTicket.folio}</span>
+                  Ticket <span className="font-sans text-xl text-slate-500">{ticket.folio}</span>
                 </h3>
-                {selectedTicket.clienteId && CLIENTES_MAP[selectedTicket.clienteId]?.tipo && (
-                  <p className="mt-0.5 text-xs text-pink-700 font-semibold">
-                    {CLIENTES_MAP[selectedTicket.clienteId].tipo}
-                  </p>
-                )}
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {ticket.completadaEn} · {ticket.cajeroNombre} · Turno {ticket.turnoNombre}
+                </p>
               </div>
               <button
-                onClick={() => setSelectedTicket(null)}
-                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
+                onClick={() => setTicket(null)}
+                aria-label="Cerrar"
+                className="rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            {/* Ítems del Ticket */}
-            <div className="my-6 space-y-3">
-              {selectedTicket.items.map((item, idx) => (
-                <div key={idx} className="flex justify-between text-sm">
+            <div className="-mx-1 my-6 flex-1 space-y-3 overflow-y-auto px-1">
+              {ticket.items.map((item) => (
+                <div key={item.productoId} className="flex justify-between gap-2 text-sm">
                   <span className="text-slate-700">
-                    {item.producto?.nombre || 'Producto'}{' '}
-                    <span className="text-slate-400">× {item.cantidad}</span>
+                    {item.nombre}
+                    {item.tono && <span className="text-slate-400"> · {item.tono}</span>}{' '}
+                    <span className="text-slate-400">
+                      × {item.cantidad} ({dinero(item.precioUnitario)} c/u)
+                    </span>
                   </span>
-                  <span className="font-bold text-slate-900">${item.totalLinea.toFixed(2)}</span>
+                  <span className="shrink-0 font-bold text-slate-900">{dinero(item.totalLinea)}</span>
                 </div>
               ))}
             </div>
 
-            {/* Desglose Financiero */}
-            <div className="space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
-              <div className="flex justify-between">
-                <span>Subtotal</span>
-                <span>${selectedTicket.subtotal.toFixed(2)}</span>
-              </div>
-              {selectedTicket.descuentoPromos > 0 && (
-                <div className="flex justify-between font-medium text-pink-700">
-                  <span>Descuentos aplicados</span>
-                  <span>-${selectedTicket.descuentoPromos.toFixed(2)}</span>
+            <div className="space-y-1 border-t border-slate-100 pt-4 text-xs text-slate-500">
+              {ticket.pagos.map((p, i) => (
+                <div key={i} className="flex justify-between">
+                  <span>
+                    {NOMBRE_METODO_PAGO[p.metodo]}
+                    {p.recibido != null && ` · recibido ${dinero(p.recibido)}`}
+                    {p.cambio != null && p.cambio > 0 && ` · cambio ${dinero(p.cambio)}`}
+                    {p.referencia && ` · ref. ${p.referencia}`}
+                  </span>
+                  <span>{dinero(p.monto)}</span>
                 </div>
-              )}
-              <div className="flex justify-between">
-                <span>Impuesto IVA (16%)</span>
-                <span>${selectedTicket.iva.toFixed(2)}</span>
-              </div>
+              ))}
             </div>
 
-            {/* Total Consolidado */}
             <div className="my-6 flex items-baseline justify-between border-t border-slate-100 pt-4">
-              <span className="font-serif text-2xl font-bold text-slate-900">Total</span>
-              <span className="font-serif text-3xl font-extrabold text-pink-700">
-                ${selectedTicket.total.toFixed(2)}
+              <span className="font-serif text-2xl font-bold text-slate-900">
+                Total <span className="font-sans text-sm font-normal text-slate-400">({ticket.articulos} pzs)</span>
               </span>
+              <span className="font-serif text-3xl font-extrabold text-pink-700">{dinero(ticket.total)}</span>
             </div>
 
-            {/* Botón de Acción Reimprimir */}
             <button
-              onClick={() => {
-                alert(`Reimprimiendo ticket ${selectedTicket.folio}...`);
-              }}
+              onClick={() => imprimirTicket(ticket)}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-pink-700 py-3.5 text-sm font-semibold text-white shadow-md transition-colors hover:bg-pink-800 active:bg-pink-900"
             >
               <Printer className="h-4 w-4" />
@@ -247,6 +406,11 @@ export const HistorialPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {modalCaja === 'cerrar' && <CerrarCajaModal onCerrar={() => setModalCaja(null)} />}
+      {modalCaja === 'abrir' && <AbrirCajaModal onCerrar={() => setModalCaja(null)} />}
     </div>
   );
-};
+}
+
+export default HistorialPage;

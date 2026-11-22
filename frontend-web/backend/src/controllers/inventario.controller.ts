@@ -5,6 +5,7 @@ import {
 } from "../repositories/inventario.repository.ts";
 import type { NuevoMovimientoInventario } from "../types/inventario.ts";
 import { AppError } from "../middlewares/error.middleware.ts";
+import { usuarioDe } from "../middlewares/auth.middleware.ts";
 import { esUuidValido, obtenerUuid } from "../utils/validadores.ts";
 
 export async function obtenerExistenciasSucursal(
@@ -23,13 +24,16 @@ export async function crearMovimientoInventario(
   res: Response,
 ): Promise<void> {
   const datos = req.body as Partial<NuevoMovimientoInventario>;
+  // El usuario del movimiento es siempre el de la sesión, no el que mande el navegador
+  const usuario = usuarioDe(req);
 
-  if (
-    !esUuidValido(datos.producto_id) ||
-    !esUuidValido(datos.sucursal_id) ||
-    !esUuidValido(datos.usuario_id)
-  ) {
-    throw new AppError(400, "Los UUID de producto, sucursal y usuario son obligatorios.");
+  if (!esUuidValido(datos.producto_id) || !esUuidValido(datos.sucursal_id)) {
+    throw new AppError(400, "Los UUID de producto y sucursal son obligatorios.");
+  }
+
+  // Admin y gerente pueden mover inventario de cualquier sucursal; el cajero solo de la suya
+  if (usuario.rol === "cajero" && datos.sucursal_id !== usuario.sucursal_id) {
+    throw new AppError(403, "Solo puedes registrar movimientos en tu propia sucursal.");
   }
 
   if (!datos.tipo || !["entrada", "ajuste", "merma"].includes(datos.tipo)) {
@@ -54,7 +58,7 @@ export async function crearMovimientoInventario(
     sucursal_id: datos.sucursal_id,
     tipo: datos.tipo,
     cantidad,
-    usuario_id: datos.usuario_id,
+    usuario_id: usuario.id,
     motivo: datos.motivo,
   });
 

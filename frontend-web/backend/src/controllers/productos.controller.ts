@@ -12,7 +12,16 @@ import {
   type NuevoProducto,
 } from "../types/catalogo.ts";
 import { AppError } from "../middlewares/error.middleware.ts";
+import { usuarioDe } from "../middlewares/auth.middleware.ts";
 import { esUuidValido, obtenerUuid } from "../utils/validadores.ts";
+
+// Los cajeros no ven el precio de costo
+function paraRol<T extends { precio_costo?: number }>(req: Request, producto: T): T | Omit<T, "precio_costo"> {
+  if (usuarioDe(req).rol !== "cajero") return producto;
+  const { precio_costo: _oculto, ...sinCosto } = producto;
+  void _oculto;
+  return sinCosto;
+}
 
 function esEstadoValido(valor: unknown): valor is EstadoProducto {
   return (
@@ -32,15 +41,21 @@ function validarDatosProducto(datos: Partial<NuevoProducto>): void {
     throw new AppError(400, "El nombre del producto es obligatorio.");
   }
 
+  const precioCosto = Number(datos.precio_costo);
+  if (datos.precio_costo === undefined || datos.precio_costo === null || Number.isNaN(precioCosto) || precioCosto < 0) {
+    throw new AppError(400, "El precio de costo es obligatorio y debe ser mayor o igual a 0.");
+  }
+
   const precioNormal = Number(datos.precio_normal);
   if (Number.isNaN(precioNormal) || precioNormal < 0) {
-    throw new AppError(400, "El precio normal debe ser mayor o igual a 0.");
+    throw new AppError(400, "El precio de venta debe ser mayor o igual a 0.");
   }
+  // Se permite vender por debajo del costo (ej. liquidación); el frontend lo advierte.
 
   if (datos.precio_promocional !== undefined && datos.precio_promocional !== null) {
     const precioPromo = Number(datos.precio_promocional);
     if (Number.isNaN(precioPromo) || precioPromo >= precioNormal) {
-      throw new AppError(400, "El precio promocional debe ser menor al precio normal.");
+      throw new AppError(400, "El precio promocional debe ser menor al precio de venta.");
     }
   }
 
@@ -65,13 +80,13 @@ export async function obtenerProductos(req: Request, res: Response): Promise<voi
     busqueda: typeof busqueda === "string" ? busqueda.trim() : undefined,
   });
 
-  res.json(productos);
+  res.json(productos.map((p) => paraRol(req, p)));
 }
 
 export async function obtenerProducto(req: Request, res: Response): Promise<void> {
   const producto = await buscarProductoPorId(obtenerUuid(req));
   if (!producto) throw new AppError(404, "El producto no fue encontrado.");
-  res.json(producto);
+  res.json(paraRol(req, producto));
 }
 
 export async function registrarProducto(req: Request, res: Response): Promise<void> {
@@ -103,8 +118,20 @@ export async function modificarProducto(req: Request, res: Response): Promise<vo
 }
 
 export async function borrarProducto(req: Request, res: Response): Promise<void> {
-  if (!(await eliminarProducto(obtenerUuid(req)))) {
-    throw new AppError(404, "El producto no fue encontrado.");
+  let borrado: boolean;
+  try {
+    borrado = await eliminarProducto(obtenerUuid(req));
+  } catch (error) {
+    // Tiene existencias, movimientos o ventas que lo referencian
+    if ((error as { code?: string }).code === "ER_ROW_IS_REFERENCED_2") {
+      throw new AppError(
+        409,
+        "Este producto ya tiene inventario, movimientos o ventas registradas y no se puede borrar. " +
+          "Márcalo como descontinuado para retirarlo de la venta.",
+      );
+    }
+    throw error;
   }
+  if (!borrado) throw new AppError(404, "El producto no fue encontrado.");
   res.status(204).send();
 }

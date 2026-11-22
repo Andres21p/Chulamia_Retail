@@ -2,14 +2,15 @@
 // src/services/inventarioApi.ts
 
 import type {
-  CategoriaResumen,
+  Categoria,
+  CategoriaFormInput,
   EstadoProducto,
   MovimientoInventarioInput,
   Producto,
   ProductoFormInput,
 } from '../types/inventario';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+import { API_BASE as API_URL, apiFetch } from './http';
 
 interface ProductoApiRow {
   id: string;
@@ -20,6 +21,7 @@ interface ProductoApiRow {
   nombre: string;
   tono: string | null;
   presentacion: string | null;
+  precio_costo?: number; // el backend no lo envía a los cajeros
   precio_normal: number;
   precio_promocional: number | null;
   stock_minimo: number;
@@ -45,6 +47,7 @@ function mapearProducto(row: ProductoApiRow, stockActual = 0): Producto {
     nombre: row.nombre,
     tono: row.tono ?? undefined,
     presentacion: row.presentacion ?? undefined,
+    precioCosto: row.precio_costo != null ? Number(row.precio_costo) : undefined,
     precioNormal: Number(row.precio_normal),
     precioPromocional:
       row.precio_promocional !== null ? Number(row.precio_promocional) : undefined,
@@ -71,8 +74,8 @@ export async function obtenerInventarioConExistencias(
   sucursalId: string
 ): Promise<Producto[]> {
   const [resProductos, resExistencias] = await Promise.all([
-    fetch(`${API_URL}/productos`),
-    fetch(`${API_URL}/inventario/${sucursalId}`),
+    apiFetch(`${API_URL}/productos`),
+    apiFetch(`${API_URL}/inventario/${sucursalId}`),
   ]);
 
   const productosApi = await manejarRespuesta<ProductoApiRow[]>(resProductos);
@@ -86,35 +89,41 @@ export async function obtenerInventarioConExistencias(
   return productosApi.map((p) => mapearProducto(p, mapaStock.get(p.id) ?? 0));
 }
 
-export async function obtenerResumenCategorias(): Promise<CategoriaResumen[]> {
-  const respuesta = await fetch(`${API_URL}/productos`);
-  const productos = await manejarRespuesta<ProductoApiRow[]>(respuesta);
+// ---------- Categorías ----------
 
-  if (productos.length === 0) return [];
-
-  const conteo = new Map<string, { nombre: string; total: number }>();
-
-  for (const p of productos) {
-    const actual = conteo.get(p.categoria_id);
-    if (actual) {
-      actual.total += 1;
-    } else {
-      conteo.set(p.categoria_id, {
-        nombre: p.categoria_nombre || 'Sin categoría',
-        total: 1,
-      });
-    }
-  }
-
-  return Array.from(conteo.entries()).map(([id, info]) => ({
-    id,
-    nombre: info.nombre,
-    porcentaje: Math.round((info.total / productos.length) * 100),
-  }));
+export async function obtenerCategorias(): Promise<Categoria[]> {
+  const respuesta = await apiFetch(`${API_URL}/categorias`);
+  return manejarRespuesta<Categoria[]>(respuesta);
 }
 
+export async function crearCategoria(datos: CategoriaFormInput): Promise<Categoria> {
+  const respuesta = await apiFetch(`${API_URL}/categorias`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(datos),
+  });
+
+  const resultado = await manejarRespuesta<{ categoria: Categoria }>(respuesta);
+  return resultado.categoria;
+}
+
+export async function actualizarCategoria(
+  id: string,
+  datos: CategoriaFormInput
+): Promise<Categoria> {
+  const respuesta = await apiFetch(`${API_URL}/categorias/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(datos),
+  });
+
+  const resultado = await manejarRespuesta<{ categoria: Categoria }>(respuesta);
+  return resultado.categoria;
+}
+
+
 export async function crearProducto(datos: ProductoFormInput): Promise<Producto> {
-  const respuesta = await fetch(`${API_URL}/productos`, {
+  const respuesta = await apiFetch(`${API_URL}/productos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -124,8 +133,9 @@ export async function crearProducto(datos: ProductoFormInput): Promise<Producto>
       nombre: datos.nombre,
       tono: datos.tono || null,
       presentacion: datos.presentacion || null,
+      precio_costo: datos.precioCosto,
       precio_normal: datos.precioNormal,
-      precio_promocional: datos.precioPromocional ?? null,
+      precio_promocional: null, // no hay promociones por ahora
       stock_minimo: datos.stockMinimo,
       foto_url: datos.fotoUrl || null,
       estado: datos.estado,
@@ -140,7 +150,7 @@ export async function actualizarProducto(
   id: string,
   datos: ProductoFormInput
 ): Promise<Producto> {
-  const respuesta = await fetch(`${API_URL}/productos/${id}`, {
+  const respuesta = await apiFetch(`${API_URL}/productos/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -150,8 +160,9 @@ export async function actualizarProducto(
       nombre: datos.nombre,
       tono: datos.tono || null,
       presentacion: datos.presentacion || null,
+      precio_costo: datos.precioCosto,
       precio_normal: datos.precioNormal,
-      precio_promocional: datos.precioPromocional ?? null,
+      precio_promocional: null, // no hay promociones por ahora
       stock_minimo: datos.stockMinimo,
       foto_url: datos.fotoUrl || null,
       estado: datos.estado,
@@ -165,13 +176,12 @@ export async function actualizarProducto(
 export async function registrarMovimientoStock(
   movimiento: MovimientoInventarioInput
 ): Promise<{ movimiento_id: string; cantidad_actual: number }> {
-  const respuesta = await fetch(`${API_URL}/inventario/movimientos`, {
+  const respuesta = await apiFetch(`${API_URL}/inventario/movimientos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       producto_id: movimiento.productoId,
       sucursal_id: movimiento.sucursalId,
-      usuario_id: movimiento.usuarioId,
       tipo: movimiento.tipo,
       cantidad: movimiento.cantidad,
       motivo: movimiento.motivo || undefined,

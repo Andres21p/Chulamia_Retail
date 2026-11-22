@@ -23,6 +23,29 @@ type Props = {
   error: string;
 };
 
+// Ganancia por pieza y margen sobre el precio de venta
+function ResumenGanancia({ costo, venta }: { costo: number; venta: number }) {
+  if (!(venta > 0)) return null;
+
+  const ganancia = venta - costo;
+  const margen = (ganancia / venta) * 100;
+  const perdida = ganancia < 0;
+
+  return (
+    <div
+      className={`rounded-xl px-3 py-2 text-xs font-semibold ${
+        perdida
+          ? "border border-amber-200 bg-amber-50 text-amber-800"
+          : "bg-emerald-50 text-emerald-800"
+      }`}
+    >
+      {perdida
+        ? `Atención: el precio de venta es menor al costo (pérdida de $${Math.abs(ganancia).toFixed(2)} por pieza).`
+        : `Ganancia: $${ganancia.toFixed(2)} por pieza · margen ${margen.toFixed(1)}%`}
+    </div>
+  );
+}
+
 export default function ProductoModal({
   abierto,
   productoEditando,
@@ -98,6 +121,11 @@ export default function ProductoModal({
                 }
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#B82B6E] focus:outline-none"
               >
+                <option value="" disabled>
+                  {categoriasDisponibles.length === 0
+                    ? "Primero crea una categoría"
+                    : "Selecciona una categoría"}
+                </option>
                 {categoriasDisponibles.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.nombre}
@@ -191,7 +219,28 @@ export default function ProductoModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Precio Normal *
+                Precio de Costo *
+              </label>
+
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={formProducto.precioCosto}
+                onChange={(e) =>
+                  setFormProducto({
+                    ...formProducto,
+                    precioCosto: Number(e.target.value),
+                  })
+                }
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#B82B6E] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Precio de Venta *
               </label>
 
               <input
@@ -206,30 +255,6 @@ export default function ProductoModal({
                     precioNormal: Number(e.target.value),
                   })
                 }
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#B82B6E] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Precio Promo
-              </label>
-
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={formProducto.precioPromocional ?? ""}
-                onChange={(e) =>
-                  setFormProducto({
-                    ...formProducto,
-                    precioPromocional:
-                      e.target.value === ""
-                        ? undefined
-                        : Number(e.target.value),
-                  })
-                }
-                placeholder="Opcional"
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#B82B6E] focus:outline-none"
               />
             </div>
@@ -254,6 +279,11 @@ export default function ProductoModal({
               />
             </div>
           </div>
+
+          <ResumenGanancia
+            costo={formProducto.precioCosto}
+            venta={formProducto.precioNormal}
+          />
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">

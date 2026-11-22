@@ -1,0 +1,11 @@
+{
+  // Compilación para producción: genera dist/ y reescribe los imports
+  // "./archivo.ts" a "./archivo.js" para que Node pueda ejecutarlos.
+  // (tsconfig.json sigue siendo el de desarrollo, usado por tsx y el editor)
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "rewriteRelativeImportExtensions": true
+  }
+}

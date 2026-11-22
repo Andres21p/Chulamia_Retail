@@ -28,8 +28,9 @@ export interface Producto {
   nombre: string;
   tono: string | null;
   presentacion: string | null;
-  precio_normal: number;
-  precio_promocional: number | null;
+  precio_costo: number;
+  precio_normal: number; // precio de venta
+  precio_promocional: number | null; // sin uso por ahora (no hay promociones)
   stock_minimo: number;
   foto_url: string | null;
   estado: EstadoProducto;
@@ -45,7 +46,8 @@ export interface NuevoProducto {
   nombre: string;
   tono?: string | null;
   presentacion?: string | null;
-  precio_normal: number;
+  precio_costo: number;
+  precio_normal: number; // precio de venta
   precio_promocional?: number | null;
   stock_minimo?: number;
   foto_url?: string | null;

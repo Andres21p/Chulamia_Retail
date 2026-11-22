@@ -1,117 +1,182 @@
 // src/services/ventaApi.ts
 
 import type {
-  Venta,
-  Turno,
-  CierreCaja,
-  Cliente,
   RegistrarVentaPayload,
+  VentaResumen,
+  Dashboard,
   DashboardStats,
   ProductoTopVentas,
+  TicketVenta,
+  MetodoPago,
+  EstadoVenta,
 } from "../types/venta";
+import { API_BASE, apiFetch } from "./http";
 
-const API_VENTA_URL = "http://localhost:3000/api/venta";
+// ---------- Cobro (punto de venta) ----------
 
-export async function registrarVenta(datos: RegistrarVentaPayload): Promise<Venta> {
-  const respuesta = await fetch(`${API_VENTA_URL}/ventas`, {
+interface TicketApiRow {
+  id: string;
+  folio: string;
+  estado: EstadoVenta;
+  sucursal_nombre: string;
+  turno_nombre: string;
+  cajero_nombre: string;
+  total: number;
+  articulos: number;
+  completada_en: string | null;
+  items: {
+    producto_id: string;
+    sku: string;
+    nombre: string;
+    tono: string | null;
+    cantidad: number;
+    precio_unitario: number;
+    total_linea: number;
+  }[];
+  pagos: {
+    metodo: MetodoPago;
+    monto: number;
+    recibido: number | null;
+    cambio: number | null;
+    referencia: string | null;
+  }[];
+}
+
+function mapearTicket(row: TicketApiRow): TicketVenta {
+  return {
+    id: row.id,
+    folio: row.folio,
+    estado: row.estado,
+    sucursalNombre: row.sucursal_nombre,
+    turnoNombre: row.turno_nombre,
+    cajeroNombre: row.cajero_nombre,
+    total: Number(row.total),
+    articulos: Number(row.articulos),
+    completadaEn: row.completada_en ?? undefined,
+    items: row.items.map((i) => ({
+      productoId: i.producto_id,
+      sku: i.sku,
+      nombre: i.nombre,
+      tono: i.tono ?? undefined,
+      cantidad: Number(i.cantidad),
+      precioUnitario: Number(i.precio_unitario),
+      totalLinea: Number(i.total_linea),
+    })),
+    pagos: row.pagos.map((p) => ({
+      metodo: p.metodo,
+      monto: Number(p.monto),
+      recibido: p.recibido ?? undefined,
+      cambio: p.cambio ?? undefined,
+      referencia: p.referencia ?? undefined,
+    })),
+  };
+}
+
+export async function registrarVenta(datos: RegistrarVentaPayload): Promise<TicketVenta> {
+  const respuesta = await apiFetch(`${API_BASE}/ventas`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(datos),
+    body: JSON.stringify({
+      items: datos.items.map((i) => ({ producto_id: i.productoId, cantidad: i.cantidad })),
+      pagos: datos.pagos.map((p) => ({
+        metodo: p.metodo,
+        monto: p.monto,
+        recibido: p.recibido ?? null,
+        referencia: p.referencia?.trim() || null,
+      })),
+    }),
   });
 
-  const resultado = await respuesta.json();
+  const resultado = await respuesta.json().catch(() => ({}));
   if (!respuesta.ok) {
-    throw new Error(resultado.mensaje || "No se pudo procesar la venta.");
+    throw new Error(resultado.mensaje || "No se pudo registrar la venta.");
   }
-  return resultado;
+  return mapearTicket(resultado.ticket);
 }
 
-export async function obtenerHistorialVentas(): Promise<Venta[]> {
-  const respuesta = await fetch(`${API_VENTA_URL}/ventas`);
-  if (!respuesta.ok) {
-    throw new Error("No se pudo obtener el historial de ventas.");
-  }
-  return respuesta.json();
+export async function obtenerTicket(ventaId: string): Promise<TicketVenta> {
+  const respuesta = await apiFetch(`${API_BASE}/ventas/${ventaId}`);
+  const resultado = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok) throw new Error(resultado.mensaje || "No se encontró la venta.");
+  return mapearTicket(resultado);
 }
 
-export async function obtenerVentaPorFolio(folio: string): Promise<Venta> {
-  const respuesta = await fetch(`${API_VENTA_URL}/ventas/${folio}`);
-  if (!respuesta.ok) {
-    throw new Error("No se encontró el ticket o venta consultada.");
-  }
-  return respuesta.json();
+// ---------- Historial ----------
+
+interface VentaResumenApiRow {
+  id: string;
+  folio: string;
+  estado: EstadoVenta;
+  total: number;
+  articulos: number;
+  creada_en: string;
+  cajero_nombre: string;
+  turno_nombre: string;
+  metodos: MetodoPago[];
 }
 
-export async function obtenerTurnoActivo(sucursalId: string): Promise<Turno | null> {
-  const respuesta = await fetch(`${API_VENTA_URL}/turnos/activo?sucursalId=${sucursalId}`);
-  if (!respuesta.ok) {
-    throw new Error("No se pudo obtener la información del turno actual.");
-  }
-  return respuesta.json();
+/** Ventas de un día (AAAA-MM-DD). Sin sucursal: la del usuario. */
+export async function obtenerVentas(fecha: string, sucursalId?: string): Promise<VentaResumen[]> {
+  const params = new URLSearchParams({ fecha });
+  if (sucursalId) params.set("sucursalId", sucursalId);
+  const respuesta = await apiFetch(`${API_BASE}/ventas?${params}`);
+  const datos = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok) throw new Error(datos.mensaje || "No se pudo obtener el historial de ventas.");
+  return (datos as VentaResumenApiRow[]).map((v) => ({
+    id: v.id,
+    folio: v.folio,
+    estado: v.estado,
+    total: Number(v.total),
+    articulos: Number(v.articulos),
+    creadaEn: v.creada_en,
+    cajeroNombre: v.cajero_nombre,
+    turnoNombre: v.turno_nombre,
+    metodos: v.metodos,
+  }));
 }
 
-export async function abrirTurno(
-  sucursalId: string,
-  fondoInicial: number
-): Promise<Turno> {
-  const respuesta = await fetch(`${API_VENTA_URL}/turnos/abrir`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sucursalId, fondoInicial }),
-  });
+// Los turnos (abrir/cerrar caja) están en services/turnoApi.ts
 
-  const resultado = await respuesta.json();
-  if (!respuesta.ok) {
-    throw new Error(resultado.mensaje || "No fue posible abrir la caja.");
-  }
-  return resultado;
+// ---------- Dashboard operativo ----------
+
+interface DashboardApi {
+  ventas_del_dia: number;
+  tickets: number;
+  piezas: number;
+  ticket_promedio: number;
+  stock_critico: number;
+  top_productos: { id: string; nombre: string; sku: string; unidades: number; total: number }[];
+  categorias: { id: string; nombre: string; unidades: number; total: number; porcentaje: number }[];
 }
 
-export async function cerrarTurno(
-  turnoId: string,
-  datosCierre: Omit<CierreCaja, "id" | "turnoId" | "cerradoEn">
-): Promise<CierreCaja> {
-  const respuesta = await fetch(`${API_VENTA_URL}/turnos/${turnoId}/cerrar`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(datosCierre),
-  });
-
-  const resultado = await respuesta.json();
-  if (!respuesta.ok) {
-    throw new Error(resultado.mensaje || "Error al realizar el cierre de caja.");
-  }
-  return resultado;
+function iniciales(nombre: string): string {
+  const palabras = nombre.split(" ").filter(Boolean);
+  return (palabras.length >= 2 ? palabras[0][0] + palabras[1][0] : nombre.slice(0, 2)).toUpperCase();
 }
 
-// ==========================================
-// MÉTRICAS PARA DASHBOARD OPERATIVO
-// ==========================================
+/** Métricas de un día (AAAA-MM-DD). Sin sucursal: la del usuario. */
+export async function obtenerDashboard(fecha: string, sucursalId?: string): Promise<Dashboard> {
+  const params = new URLSearchParams({ fecha });
+  if (sucursalId) params.set("sucursalId", sucursalId);
+  const respuesta = await apiFetch(`${API_BASE}/dashboard?${params}`);
+  const d = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok) throw new Error(d.mensaje || "No se pudieron consultar las métricas del día.");
+  const datos = d as DashboardApi;
 
-export async function obtenerStatsDashboard(): Promise<DashboardStats> {
-  const respuesta = await fetch(`${API_VENTA_URL}/dashboard/stats`);
-  if (!respuesta.ok) {
-    throw new Error("No se pudieron consultar las métricas generales del día.");
-  }
-  return respuesta.json();
-}
-
-export async function obtenerProductosTopVentas(): Promise<ProductoTopVentas[]> {
-  const respuesta = await fetch(`${API_VENTA_URL}/dashboard/top-productos`);
-  if (!respuesta.ok) {
-    throw new Error("No se pudo obtener el ranking de productos más vendidos.");
-  }
-  return respuesta.json();
-}
-
-export async function obtenerClientes(busqueda?: string): Promise<Cliente[]> {
-  const url = busqueda 
-    ? `${API_VENTA_URL}/clientes?q=${encodeURIComponent(busqueda)}`
-    : `${API_VENTA_URL}/clientes`;
-
-  const respuesta = await fetch(url);
-  if (!respuesta.ok) {
-    throw new Error("No fue posible cargar el directorio de clientes.");
-  }
-  return respuesta.json();
+  const stats: DashboardStats = {
+    ventasDelDia: Number(datos.ventas_del_dia),
+    ticketsCount: Number(datos.tickets),
+    piezas: Number(datos.piezas),
+    ticketPromedio: Number(datos.ticket_promedio),
+    stockCriticoCount: Number(datos.stock_critico),
+  };
+  const productosTop: ProductoTopVentas[] = datos.top_productos.map((p) => ({
+    id: p.id,
+    iniciales: iniciales(p.nombre),
+    nombre: p.nombre,
+    sku: p.sku,
+    unidadesVendidas: Number(p.unidades),
+    totalMonto: Number(p.total),
+  }));
+  return { stats, productosTop, categorias: datos.categorias };
 }

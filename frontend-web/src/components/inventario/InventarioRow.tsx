@@ -3,7 +3,7 @@ import type { Producto } from "../../types/inventario";
 
 type Props = {
   producto: Producto;
-  onEditar: (producto: Producto) => void;
+  onEditar?: (producto: Producto) => void; // sin ella no se muestra "Editar"
   onAjustarStock: (producto: Producto) => void;
 };
 
@@ -22,8 +22,6 @@ export default function InventarioRow({
   const isLowStock =
     producto.stockActual <= producto.stockMinimo;
 
-  const precioMostrar =
-    producto.precioPromocional ?? producto.precioNormal;
 
   return (
     <tr className="group border-b border-slate-100 last:border-0 transition-colors hover:bg-pink-50/30">
@@ -80,11 +78,11 @@ export default function InventarioRow({
       </td>
 
       <td className="px-3 py-4 text-sm font-bold text-slate-900">
-        <div>${precioMostrar.toFixed(2)}</div>
+        <div>${producto.precioNormal.toFixed(2)}</div>
 
-        {producto.precioPromocional !== undefined && (
-          <div className="text-[11px] font-normal text-slate-400 line-through">
-            ${producto.precioNormal.toFixed(2)}
+        {producto.precioCosto !== undefined && (
+          <div className="text-[11px] font-normal text-slate-400">
+            Costo ${producto.precioCosto.toFixed(2)}
           </div>
         )}
       </td>
@@ -101,13 +99,15 @@ export default function InventarioRow({
             Stock
           </button>
 
-          <button
-            type="button"
-            onClick={() => onEditar(producto)}
-            className="text-xs font-semibold text-[#8C3A4B] underline underline-offset-2 transition-colors hover:text-pink-900"
-          >
-            Editar
-          </button>
+          {onEditar && (
+            <button
+              type="button"
+              onClick={() => onEditar(producto)}
+              className="text-xs font-semibold text-[#8C3A4B] underline underline-offset-2 transition-colors hover:text-pink-900"
+            >
+              Editar
+            </button>
+          )}
         </div>
       </td>
     </tr>

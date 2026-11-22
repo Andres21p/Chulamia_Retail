@@ -62,8 +62,8 @@ export async function crearProducto(datos: NuevoProducto): Promise<Producto> {
   await pool.execute<ResultSetHeader>(
     `INSERT INTO productos (
       id, categoria_id, sku, codigo_barras, nombre, tono, presentacion,
-      precio_normal, precio_promocional, stock_minimo, foto_url, estado, descontinuado_en
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      precio_costo, precio_normal, precio_promocional, stock_minimo, foto_url, estado, descontinuado_en
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       datos.categoria_id,
@@ -72,6 +72,7 @@ export async function crearProducto(datos: NuevoProducto): Promise<Producto> {
       datos.nombre,
       datos.tono ?? null,
       datos.presentacion ?? null,
+      datos.precio_costo,
       datos.precio_normal,
       datos.precio_promocional ?? null,
       datos.stock_minimo ?? 0,
@@ -96,7 +97,7 @@ export async function actualizarProducto(
   const [resultado] = await pool.execute<ResultSetHeader>(
     `UPDATE productos SET
       categoria_id = ?, sku = ?, codigo_barras = ?, nombre = ?, tono = ?,
-      presentacion = ?, precio_normal = ?, precio_promocional = ?,
+      presentacion = ?, precio_costo = ?, precio_normal = ?, precio_promocional = ?,
       stock_minimo = ?, foto_url = ?, estado = ?, descontinuado_en = ?
      WHERE id = ?`,
     [
@@ -106,6 +107,7 @@ export async function actualizarProducto(
       datos.nombre,
       datos.tono ?? null,
       datos.presentacion ?? null,
+      datos.precio_costo,
       datos.precio_normal,
       datos.precio_promocional ?? null,
       datos.stock_minimo ?? 0,

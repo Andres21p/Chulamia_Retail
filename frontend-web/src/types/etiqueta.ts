@@ -25,15 +25,28 @@ export interface ElementoEtiqueta {
   anchoMm?: number; 
   altoMm?: number;       
   contenido?: string;     
-  tamanioFuente?: number;  
+  tamanioFuente?: number;
   negrita?: boolean;
   alineacion?: 'izquierda' | 'centro' | 'derecha';
-  mostrarTextoCodigo?: boolean; 
+  mostrarTextoCodigo?: boolean;
+  rotacion?: RotacionElemento; // grados en sentido horario; 0 si no se indica
+  mayusculas?: boolean;
 }
+
+export type RotacionElemento = 0 | 90 | 180 | 270;
 
 
 export interface Impresora {
   id: string;
+  sucursalId: string;
+  sucursalNombre?: string;
+  nombre: string;
+  conexion: TipoConexionImpresora;
+  dpi: number;
+  activa: boolean;
+}
+
+export interface ImpresoraFormInput {
   sucursalId: string;
   nombre: string;
   conexion: TipoConexionImpresora;
@@ -51,8 +64,9 @@ export interface PlantillaEtiqueta {
   simbologia: SimbologiaCodigo;
   orientacion: OrientacionEtiqueta;
   perfilTermico?: string; 
-  elementos: ElementoEtiqueta[]; 
+  elementos: ElementoEtiqueta[];
   creadaPor?: string;
+  creadaPorNombre?: string;
   creadoEn?: string;
 }
 
@@ -91,6 +105,7 @@ export interface CrearPlantillaEtiquetaDTO {
   orientacion: OrientacionEtiqueta;
   perfilTermico?: string;
   elementos: ElementoEtiqueta[];
+  creadaPor?: string; // solo se usa al crear
 }
 
 export interface SolicitarImpresionLoteDTO {

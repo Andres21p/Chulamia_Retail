@@ -1,23 +1,26 @@
 //src/types/usuario.ts
 //usuarios, sucursales
 
-export type RolUsuario = 'admin' | 'cliente' | 'cajero';
+export type RolUsuario = 'admin' | 'gerente' | 'cajero';
 
 export type Sucursal = {
-  id_sucursal: number;
+  id: string;
   nombre: string;
 };
 
-export type Usuario = {
-  id_usuario: number;
+// Usuario con sesión iniciada (nunca incluye la contraseña)
+export type UsuarioPublico = {
+  id: string;
   nombre: string;
-  id_sucursal: number | null;
   email: string;
-  password?: string; 
   rol: RolUsuario;
-  activo: boolean;
-  ultimo_login: Date | string | null; 
-  creado_en: Date | string;       
+  sucursalId: string | null;
+  sucursalNombre: string | null;
+  ultimoAcceso: string | null;
 };
 
-export type UsuarioPublico = Omit<Usuario, 'password'>;
+export const NOMBRE_ROL: Record<RolUsuario, string> = {
+  admin: 'Administrador',
+  gerente: 'Gerente',
+  cajero: 'Cajero',
+};

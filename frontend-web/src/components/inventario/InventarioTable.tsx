@@ -5,7 +5,7 @@ import InventarioRow from "./InventarioRow";
 type Props = {
   productos: Producto[];
   cargando: boolean;
-  onEditar: (producto: Producto) => void;
+  onEditar?: (producto: Producto) => void; // sin ella no se muestra "Editar"
   onAjustarStock: (producto: Producto) => void;
 };
 

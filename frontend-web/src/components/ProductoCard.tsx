@@ -6,7 +6,7 @@ import { StatusProducto } from './StatusProducto';
 
 type Props = { 
   producto: Producto; // En minúscula por convención
-  onAgregar: (id: number) => void; 
+  onAgregar: (id: string) => void; // los productos usan UUID
 };
 
 export function ProductoCard({ producto, onAgregar }: Props) {
@@ -62,7 +62,6 @@ export function ProductoCard({ producto, onAgregar }: Props) {
               Agregar
             </button>
           )}
-          {producto.}
         </div>
       </div>
 

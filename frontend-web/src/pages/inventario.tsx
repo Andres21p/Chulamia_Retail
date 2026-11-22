@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type {
+  Categoria,
   Producto,
   ProductoFormInput,
   TipoMovimiento,
@@ -9,6 +10,7 @@ import type {
 import {
   actualizarProducto,
   crearProducto,
+  obtenerCategorias,
   obtenerInventarioConExistencias,
   registrarMovimientoStock,
 } from "../services/inventarioApi";
@@ -19,30 +21,70 @@ import InventarioFilters from "../components/inventario/InventarioFilters";
 import InventarioTable from "../components/inventario/InventarioTable";
 import ProductoModal from "../components/inventario/ProductoModal";
 import MovimientoStockModal from "../components/inventario/MovimientoStockModal";
+import CategoriasModal from "../components/inventario/CategoriasModal";
 
-// UUIDs semilla de prueba
-// Cuando conectes el login, puedes obtenerlos desde tu sistema de autenticación.
-const SUCURSAL_ID = "11111111-1111-1111-1111-111111111111";
-const USUARIO_ID = "22222222-2222-2222-2222-222222222222";
-const CATEGORIA_DEFAULT_ID = "a0000000-0000-4000-8000-000000000001"; // Maquillaje y Cosméticos
+// La sucursal sale de la sesión (admin y gerente pueden elegir otra);
+// los cajeros no editan el catálogo
+import {
+  usePuedeCambiarSucursal,
+  usePuedeEditarCatalogo,
+  useUsuario,
+} from "../store/useAuthStore";
+import { obtenerSucursales, type SucursalResumen } from "../services/etiquetaApi";
 
-// Formulario inicial
+const SIN_SUCURSAL = "Tu usuario no tiene una sucursal asignada. Pide a un administrador que te asigne una.";
+
+function pedirInventario(sucursalId: string): Promise<[Producto[], Categoria[]]> {
+  return Promise.all([obtenerInventarioConExistencias(sucursalId), obtenerCategorias()]);
+}
+
+// Formulario inicial (la categoría se asigna al abrir el modal)
 const FORM_INICIAL: ProductoFormInput = {
-  categoriaId: CATEGORIA_DEFAULT_ID,
+  categoriaId: "",
   sku: "",
   codigoBarras: "",
   nombre: "",
   tono: "",
   presentacion: "",
+  precioCosto: 0,
   precioNormal: 0,
-  precioPromocional: undefined,
   stockMinimo: 5,
   fotoUrl: "",
   estado: "a_la_venta",
 };
 
 export const InventarioPage = () => {
+  const sucursalPropia = useUsuario()?.sucursalId ?? null;
+  const puedeEditar = usePuedeEditarCatalogo();
+  const puedeCambiarSucursal = usePuedeCambiarSucursal();
+
+  // Sucursal que se está viendo: la elegida en el selector, o la del usuario
+  const [sucursales, setSucursales] = useState<SucursalResumen[]>([]);
+  const [sucursalElegida, setSucursalElegida] = useState<string | null>(null);
+  const sucursalId =
+    sucursalElegida ??
+    sucursalPropia ??
+    (puedeCambiarSucursal ? sucursales[0]?.id ?? null : null);
+
+  useEffect(() => {
+    if (!puedeCambiarSucursal) return;
+    let vigente = true;
+    obtenerSucursales()
+      .then((lista) => {
+        if (vigente) setSucursales(lista);
+      })
+      .catch(() => {
+        // Sin la lista solo se pierde el selector; el inventario propio sigue funcionando
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [puedeCambiarSucursal]);
+
   const [productos, setProductos] = useState<Producto[]>([]);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [modalCategoriasAbierto, setModalCategoriasAbierto] =
+    useState(false);
   const [cargando, setCargando] = useState(true);
   const [errorGlobal, setErrorGlobal] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -81,50 +123,61 @@ export const InventarioPage = () => {
   const [errorModalStock, setErrorModalStock] =
     useState("");
 
-  const cargarDatos = useCallback(async () => {
-    try {
-      setCargando(true);
-      setErrorGlobal("");
-
-      const lista =
-        await obtenerInventarioConExistencias(SUCURSAL_ID);
-
-      setProductos(lista);
-    } catch (err) {
-      setErrorGlobal(
-        err instanceof Error
-          ? err.message
-          : "No se pudo cargar el inventario."
-      );
-    } finally {
-      setCargando(false);
-    }
-  }, []);
-
-  // Ejecutar la carga inicial
-  useEffect(() => {
-    void cargarDatos();
-  }, [cargarDatos]);
-
-  const categoriasDisponibles = useMemo(() => {
-    const mapa = new Map<string, string>();
-
-    for (const producto of productos) {
-      if (producto.categoriaId && producto.categoriaNombre) {
-        mapa.set(
-          producto.categoriaId,
-          producto.categoriaNombre
-        );
+  const aplicarResultado = useCallback(
+    (resultado: PromiseSettledResult<[Producto[], Categoria[]]>) => {
+      if (resultado.status === "fulfilled") {
+        setProductos(resultado.value[0]);
+        setCategorias(resultado.value[1]);
+        setErrorGlobal("");
+      } else {
+        const err = resultado.reason;
+        setErrorGlobal(err instanceof Error ? err.message : "No se pudo cargar el inventario.");
       }
-    }
+      setCargando(false);
+    },
+    []
+  );
 
-    return Array.from(mapa.entries()).map(
-      ([id, nombre]) => ({
-        id,
-        nombre,
-      })
-    );
-  }, [productos]);
+  // Recarga después de guardar un producto, una categoría o un movimiento
+  const cargarDatos = useCallback(async () => {
+    if (!sucursalId) return;
+    setCargando(true);
+    const [resultado] = await Promise.allSettled([pedirInventario(sucursalId)]);
+    aplicarResultado(resultado);
+  }, [sucursalId, aplicarResultado]);
+
+  // Carga inicial y al cambiar de sucursal: el estado se actualiza cuando llega la respuesta
+  useEffect(() => {
+    if (!sucursalId) return;
+    let vigente = true;
+    void Promise.allSettled([pedirInventario(sucursalId)]).then(([resultado]) => {
+      if (vigente) aplicarResultado(resultado);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [sucursalId, aplicarResultado]);
+
+  // Sin sucursal no hay inventario que mostrar
+  const errorMostrado = sucursalId ? errorGlobal : SIN_SUCURSAL;
+  const cargandoTabla = sucursalId ? cargando : false;
+
+  // Para el selector del producto: solo categorías activas,
+  // más la categoría actual del producto en edición aunque esté inactiva.
+  const categoriasDisponibles = useMemo(
+    () =>
+      categorias
+        .filter(
+          (c) =>
+            c.activa ||
+            c.id === productoEditando?.categoriaId
+        )
+        .map((c) => ({
+          id: c.id,
+          nombre: c.activa ? c.nombre : `${c.nombre} (inactiva)`,
+        })),
+    [categorias, productoEditando]
+  );
 
   const productosFiltrados = useMemo(() => {
     const termino = searchTerm.trim().toLowerCase();
@@ -149,7 +202,10 @@ export const InventarioPage = () => {
 
   const abrirModalNuevo = () => {
     setProductoEditando(null);
-    setFormProducto({ ...FORM_INICIAL });
+    setFormProducto({
+      ...FORM_INICIAL,
+      categoriaId: categorias.find((c) => c.activa)?.id ?? "",
+    });
     setErrorModalProducto("");
     setModalProductoAbierto(true);
   };
@@ -164,8 +220,8 @@ export const InventarioPage = () => {
       nombre: producto.nombre,
       tono: producto.tono ?? "",
       presentacion: producto.presentacion ?? "",
+      precioCosto: producto.precioCosto ?? 0,
       precioNormal: producto.precioNormal,
-      precioPromocional: producto.precioPromocional,
       stockMinimo: producto.stockMinimo,
       fotoUrl: producto.fotoUrl ?? "",
       estado: producto.estado,
@@ -222,6 +278,11 @@ export const InventarioPage = () => {
 
     if (!productoStock) return;
 
+    if (!sucursalId) {
+      setErrorModalStock(SIN_SUCURSAL);
+      return;
+    }
+
     if (
       cantidadMovimiento === 0 ||
       !Number.isFinite(cantidadMovimiento)
@@ -253,8 +314,7 @@ export const InventarioPage = () => {
 
       await registrarMovimientoStock({
         productoId: productoStock.id,
-        sucursalId: SUCURSAL_ID,
-        usuarioId: USUARIO_ID,
+        sucursalId,
         tipo: tipoMovimiento,
         cantidad: cantidadFinal,
         motivo: motivoMovimiento.trim() || undefined,
@@ -278,11 +338,41 @@ export const InventarioPage = () => {
       <main className="mx-auto max-w-7xl px-6 py-8">
 
         <InventarioHeader
-          onNuevoProducto={abrirModalNuevo}
+          onNuevoProducto={puedeEditar ? abrirModalNuevo : undefined}
+          onCategorias={puedeEditar ? () => setModalCategoriasAbierto(true) : undefined}
         />
-        {errorGlobal && (
+
+        {puedeCambiarSucursal && sucursales.length > 1 && (
+          <div className="mb-4 flex items-center gap-3">
+            <label htmlFor="sucursal-inventario" className="text-sm font-semibold text-slate-600">
+              Sucursal:
+            </label>
+            <select
+              id="sucursal-inventario"
+              value={sucursalId ?? ""}
+              onChange={(e) => {
+                setCargando(true);
+                setSucursalElegida(e.target.value);
+              }}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-[#B82B6E] focus:outline-none"
+            >
+              {sucursales.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nombre}
+                  {s.id === sucursalPropia ? " (mi sucursal)" : ""}
+                </option>
+              ))}
+            </select>
+            {sucursalId !== sucursalPropia && (
+              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                Estás viendo y moviendo el inventario de otra sucursal
+              </span>
+            )}
+          </div>
+        )}
+        {errorMostrado && (
           <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
-            {errorGlobal}
+            {errorMostrado}
           </div>
         )}
 
@@ -296,8 +386,8 @@ export const InventarioPage = () => {
 
         <InventarioTable
           productos={productosFiltrados}
-          cargando={cargando}
-          onEditar={abrirModalEditar}
+          cargando={cargandoTabla}
+          onEditar={puedeEditar ? abrirModalEditar : undefined}
           onAjustarStock={abrirModalStock}
         />
 
@@ -314,6 +404,15 @@ export const InventarioPage = () => {
         guardando={guardandoProducto}
         error={errorModalProducto}
       />
+
+      {modalCategoriasAbierto && (
+        <CategoriasModal
+          categorias={categorias}
+          onCerrar={() => setModalCategoriasAbierto(false)}
+          // Recargamos todo: si cambia un nombre, la tabla de productos lo refleja
+          onCambio={cargarDatos}
+        />
+      )}
 
       <MovimientoStockModal
         producto={productoStock}

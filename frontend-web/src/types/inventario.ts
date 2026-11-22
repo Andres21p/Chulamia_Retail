@@ -10,6 +10,12 @@ export interface Categoria {
   activa: boolean;
 }
 
+export interface CategoriaFormInput {
+  nombre: string;
+  orden: number;
+  activa: boolean;
+}
+
 export interface Producto {
   id: string;
   categoriaId: string;
@@ -20,8 +26,9 @@ export interface Producto {
   tono?: string;
   marca?: string;
   presentacion?: string;
-  precioNormal: number;
-  precioPromocional?: number;
+  precioCosto?: number; // no llega para los cajeros
+  precioNormal: number; // precio de venta
+  precioPromocional?: number; // sin uso por ahora (no hay promociones)
   stockMinimo: number;
   stockActual: number;
   fotoUrl?: string;
@@ -38,8 +45,8 @@ export interface ProductoFormInput {
   nombre: string;
   tono?: string;
   presentacion?: string;
-  precioNormal: number;
-  precioPromocional?: number;
+  precioCosto: number;
+  precioNormal: number; // precio de venta
   stockMinimo: number;
   fotoUrl?: string;
   estado: EstadoProducto;
@@ -49,8 +56,7 @@ export type TipoMovimiento = 'entrada' | 'ajuste' | 'merma';
 
 export interface MovimientoInventarioInput {
   productoId: string;
-  sucursalId: string;
-  usuarioId: string;
+  sucursalId: string; // el usuario lo toma el backend de la sesión
   tipo: TipoMovimiento;
   cantidad: number;
   motivo?: string;
@@ -61,10 +67,4 @@ export interface Existencia {
   sucursalId: string;
   cantidad: number;
   actualizadoEn: string;
-}
-
-export interface CategoriaResumen {
-  id: string;
-  nombre: string;
-  porcentaje: number;
 }
