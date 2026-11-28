@@ -11,12 +11,12 @@ export default function InventarioHeader({
   onCategorias,
 }: Props) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <h1 className="font-serif text-3xl font-bold text-[#3B2936]">
+    <div className="mb-6 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <h1 className="font-serif text-2xl font-bold text-[#3B2936] sm:text-3xl">
         Catálogo e Inventario
       </h1>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <button
           type="button"
           className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"

@@ -88,7 +88,7 @@ export default function ImpresorasPanel() {
   };
 
   return (
-    <section className="rounded-2xl border border-pink-100/70 bg-white p-6 shadow-2xs">
+    <section className="motion-enter motion-delay-1 min-w-0 rounded-2xl border border-pink-100/70 bg-white p-4 shadow-2xs sm:p-6">
       <div className="mb-5 flex items-center gap-3">
         <div className="rounded-xl bg-pink-50 p-2.5">
           <Printer className="h-5 w-5 text-[#B82B6E]" />
@@ -110,9 +110,27 @@ export default function ImpresorasPanel() {
       )}
 
       {cargando ? (
-        <p className="py-6 text-center text-sm text-slate-500 animate-pulse">
-          Cargando impresoras...
-        </p>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2" role="status" aria-label="Cargando impresoras">
+          {[0, 1].map((i) => (
+            <div key={i} className="rounded-xl border border-slate-200 p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <div className="skeleton h-4 w-32 rounded" />
+                <div className="skeleton h-7 w-20 rounded-lg" />
+              </div>
+              {[0].map((j) => (
+                <div key={j} className="mb-2 flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5">
+                  <div className="skeleton h-4 w-4 rounded" />
+                  <div className="flex-1">
+                    <div className="skeleton h-4 w-2/3 rounded" />
+                    <div className="skeleton mt-2 h-3 w-1/3 rounded" />
+                  </div>
+                  <div className="skeleton h-6 w-16 rounded-full" />
+                  <div className="skeleton h-7 w-7 rounded-lg" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {sucursales.map((sucursal) => {

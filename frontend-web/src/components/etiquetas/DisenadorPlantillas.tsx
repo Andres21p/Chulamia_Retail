@@ -99,6 +99,15 @@ function Campo({ etiqueta, children }: { etiqueta: string; children: ReactNode }
   );
 }
 
+function CampoSkeleton() {
+  return (
+    <div>
+      <div className="skeleton h-3 w-24 rounded" />
+      <div className="skeleton mt-1 h-9 w-full rounded-lg" />
+    </div>
+  );
+}
+
 function CampoNumero({
   etiqueta,
   valor,
@@ -288,10 +297,10 @@ export default function DisenadorPlantillas() {
   const escala = Math.min(12, 440 / borrador.altoMm, 420 / borrador.anchoMm);
 
   return (
-    <section className="rounded-2xl border border-pink-100/70 bg-white p-6 shadow-2xs">
+    <section className="motion-enter min-w-0 rounded-2xl border border-pink-100/70 bg-white p-4 shadow-2xs sm:p-6">
       {/* Encabezado */}
-      <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3">
+      <div className="mb-5 flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="rounded-xl bg-pink-50 p-2.5">
             <LayoutTemplate className="h-5 w-5 text-[#B82B6E]" />
           </div>
@@ -303,12 +312,12 @@ export default function DisenadorPlantillas() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <select
             value={seleccionId ?? ""}
             onChange={(e) => seleccionarPlantilla(e.target.value)}
             disabled={cargando}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#B82B6E] focus:outline-none"
+            className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#B82B6E] focus:outline-none sm:flex-none"
           >
             {seleccionId === null && <option value="">{borrador.nombre} (sin guardar)</option>}
             {plantillas.map((p) => (
@@ -350,11 +359,68 @@ export default function DisenadorPlantillas() {
       )}
 
       {cargando ? (
-        <p className="py-10 text-center text-sm text-slate-500 animate-pulse">Cargando plantillas...</p>
+        <div
+          className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]"
+          role="status"
+          aria-label="Cargando plantillas"
+        >
+          <div className="label-preview-parallax flex min-w-0 flex-col items-center gap-4 rounded-xl bg-slate-100/70 p-3 sm:p-6">
+            <div className="skeleton h-4 w-40 rounded" />
+            <div
+              className="skeleton max-w-full rounded-md"
+              style={{
+                width: `${borrador.anchoMm * escala}px`,
+                aspectRatio: `${borrador.anchoMm} / ${borrador.altoMm}`,
+              }}
+            />
+            <div className="skeleton h-3 w-48 max-w-full rounded" />
+            <div className="w-full max-w-md rounded-xl bg-white p-4">
+              <div className="skeleton mb-2 h-3 w-28 rounded" />
+              <div className="skeleton h-3 w-40 rounded" />
+              <div className="skeleton mt-1 h-9 w-full rounded-lg" />
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                {[0, 1].map((i) => (
+                  <div key={i}>
+                    <div className="skeleton h-3 w-24 rounded" />
+                    <div className="skeleton mt-1 h-9 rounded-lg" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="min-w-0 space-y-5">
+            <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+              <div className="skeleton h-3 w-20 rounded" />
+              <CampoSkeleton />
+              <CampoSkeleton />
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <CampoSkeleton />
+                <CampoSkeleton />
+                <CampoSkeleton />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <CampoSkeleton />
+                <CampoSkeleton />
+              </div>
+              <div className="skeleton h-4 w-32 rounded" />
+            </div>
+            <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+              <div className="skeleton h-3 w-32 rounded" />
+              <div className="skeleton h-3 w-48 max-w-full rounded" />
+              <div className="flex gap-2">
+                <div className="skeleton h-9 min-w-0 flex-1 rounded-lg" />
+                <div className="skeleton h-9 w-24 shrink-0 rounded-lg" />
+              </div>
+            </div>
+            <div className="rounded-xl border border-dashed border-slate-200 p-4">
+              <div className="skeleton mx-auto h-3 w-56 max-w-full rounded" />
+            </div>
+          </div>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Vista previa */}
-          <div className="flex flex-col items-center gap-4 rounded-xl bg-slate-100/70 p-6">
+          <div className="label-preview-parallax flex min-w-0 flex-col items-center gap-4 rounded-xl bg-slate-100/70 p-3 sm:p-6">
             <p className="text-xs font-semibold text-slate-500">
               {borrador.anchoMm} × {borrador.altoMm} mm · vista previa
             </p>
@@ -406,7 +472,7 @@ export default function DisenadorPlantillas() {
               <Campo etiqueta="Tipo de rollo *">
                 <input maxLength={80} value={borrador.tipoRollo} onChange={(e) => cambiar({ tipoRollo: e.target.value })} className={claseCampo} />
               </Campo>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <CampoNumero etiqueta="Ancho (mm)" valor={borrador.anchoMm} min={MEDIDA_MIN} max={MEDIDA_MAX} onCambio={(v) => cambiarMedidas(v, borrador.altoMm)} />
                 <CampoNumero etiqueta="Alto (mm)" valor={borrador.altoMm} min={MEDIDA_MIN} max={MEDIDA_MAX} onCambio={(v) => cambiarMedidas(borrador.anchoMm, v)} />
                 <CampoNumero etiqueta="Margen (mm)" valor={borrador.margenMm} min={0} max={20} onCambio={(v) => cambiar({ margenMm: v })} />
@@ -489,7 +555,7 @@ export default function DisenadorPlantillas() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <CampoNumero etiqueta="X (mm)" valor={elemento.xMm} min={0} onCambio={(v) => actualizarElemento(elemento.id, { xMm: v })} />
                   <CampoNumero etiqueta="Y (mm)" valor={elemento.yMm} min={0} onCambio={(v) => actualizarElemento(elemento.id, { yMm: v })} />
                   <CampoNumero etiqueta="Ancho" valor={elemento.anchoMm ?? 10} min={0.5} onCambio={(v) => actualizarElemento(elemento.id, { anchoMm: v })} />

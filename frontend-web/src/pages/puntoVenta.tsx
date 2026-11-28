@@ -146,9 +146,9 @@ export function PuntoVentaPage() {
 
   return (
     <div className="min-h-screen bg-[#FDF9FA] font-sans">
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-4 sm:px-6 sm:py-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         {/* Productos */}
-        <section className="min-w-0">
+        <section className="motion-enter min-w-0">
           <div className="relative mb-3">
             <ScanBarcode className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
             <input
@@ -178,7 +178,26 @@ export function PuntoVentaPage() {
           )}
 
           {cargando ? (
-            <p className="py-16 text-center text-sm text-slate-500 animate-pulse">Cargando productos...</p>
+            <div
+              className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4"
+              role="status"
+              aria-label="Cargando productos"
+            >
+              {Array.from({ length: 8 }, (_, i) => (
+                <div
+                  key={i}
+                  className="motion-enter min-h-28 rounded-2xl border border-slate-200 bg-white p-3"
+                  style={{ animationDelay: `${Math.min(i, 7) * 35}ms` }}
+                >
+                  <div className="skeleton h-4 w-3/4 rounded" />
+                  <div className="skeleton mt-2 h-3 w-1/2 rounded" />
+                  <div className="mt-6 flex items-end justify-between">
+                    <div className="skeleton h-5 w-16 rounded" />
+                    <div className="skeleton h-3 w-12 rounded" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : filtrados.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center text-slate-400">
               <PackageX className="h-8 w-8" />
@@ -191,7 +210,7 @@ export function PuntoVentaPage() {
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                {filtrados.slice(0, MAX_RESULTADOS).map((p) => {
+                {filtrados.slice(0, MAX_RESULTADOS).map((p, index) => {
                   const agotado = p.stockActual <= 0;
                   const enCarrito = renglones.find((r) => r.producto.id === p.id)?.cantidad ?? 0;
                   return (
@@ -200,11 +219,12 @@ export function PuntoVentaPage() {
                       type="button"
                       onClick={() => agregarProducto(p)}
                       disabled={agotado}
-                      className={`relative flex flex-col rounded-2xl border bg-white p-3 text-left shadow-2xs transition ${
+                      className={`motion-enter relative flex min-w-0 flex-col rounded-2xl border bg-white p-3 text-left shadow-2xs transition ${
                         agotado
                           ? "cursor-not-allowed border-slate-100 opacity-50"
                           : "border-slate-200 hover:-translate-y-0.5 hover:border-pink-300 hover:shadow-md"
                       }`}
+                      style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }}
                     >
                       {enCarrito > 0 && (
                         <span className="absolute right-2 top-2 rounded-full bg-pink-600 px-2 py-0.5 text-[11px] font-bold text-white">
@@ -239,12 +259,14 @@ export function PuntoVentaPage() {
         </section>
 
         {/* Ticket */}
-        <Carrito
-          sucursalNombre={usuario?.sucursalNombre ?? ""}
-          cajaAbierta={cajaAbierta}
-          onCobrar={() => setModal("cobro")}
-          onAbrirCaja={() => setModal("abrir")}
-        />
+        <div className="motion-enter motion-delay-1 min-w-0">
+          <Carrito
+            sucursalNombre={usuario?.sucursalNombre ?? ""}
+            cajaAbierta={cajaAbierta}
+            onCobrar={() => setModal("cobro")}
+            onAbrirCaja={() => setModal("abrir")}
+          />
+        </div>
       </main>
 
       {modal === "cobro" && (

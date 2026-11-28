@@ -116,17 +116,23 @@ export function HistorialPage() {
 
   return (
     <div className="min-h-screen bg-pink-50/30 font-sans text-slate-800">
-      <main className="mx-auto max-w-7xl px-6 py-8">
+      <main className="motion-enter mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         {/* Título y filtros */}
-        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mb-8 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-serif text-3xl font-bold text-slate-900">Historial de Ventas y Cierre de Caja</h1>
             <p className="mt-1 text-sm text-slate-500">
-              {completadas.length} {completadas.length === 1 ? 'ticket' : 'tickets'} · {dinero(totalDia)} vendidos
+              {cargando ? (
+                <span className="skeleton inline-block h-4 w-56 max-w-full rounded align-middle" role="status" aria-label="Cargando resumen del historial" />
+              ) : (
+                <>
+                  {completadas.length} {completadas.length === 1 ? 'ticket' : 'tickets'} · {dinero(totalDia)} vendidos
+                </>
+              )}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {puedeCambiarSucursal && sucursales.length > 1 && (
               <select
                 value={sucursalElegida || usuario?.sucursalId || ''}
@@ -177,12 +183,43 @@ export function HistorialPage() {
             </h2>
 
             {cargando ? (
-              <p className="py-10 text-center text-sm text-slate-500 animate-pulse">Cargando ventas...</p>
+              <div className="overflow-x-auto" role="status" aria-label="Cargando ventas">
+                <table className="w-full min-w-[680px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-pink-100/60 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <th className="pb-3">Ticket</th>
+                      <th className="pb-3">Hora</th>
+                      <th className="pb-3">Atendió</th>
+                      <th className="pb-3">Pago</th>
+                      <th className="pb-3 text-right">Total</th>
+                      <th className="pb-3 text-right">Revisión</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-pink-50">
+                    {Array.from({ length: 6 }, (_, i) => (
+                      <tr key={i} className="motion-enter" style={{ animationDelay: `${i * 45}ms` }}>
+                        <td className="py-4"><div className="skeleton h-4 w-14 rounded" /></td>
+                        <td className="py-4"><div className="skeleton h-4 w-12 rounded" /></td>
+                        <td className="py-4">
+                          <div className="skeleton h-4 w-24 rounded" />
+                          <div className="skeleton mt-1 h-3 w-20 rounded" />
+                        </td>
+                        <td className="py-4"><div className="skeleton h-3 w-20 rounded" /></td>
+                        <td className="py-4">
+                          <div className="skeleton ml-auto h-4 w-16 rounded" />
+                          <div className="skeleton mt-1 ml-auto h-3 w-12 rounded" />
+                        </td>
+                        <td className="py-4"><div className="skeleton ml-auto h-4 w-20 rounded" /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ) : ventas.length === 0 ? (
               <p className="py-10 text-center text-sm text-slate-500">No hay ventas registradas este día.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-[680px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-pink-100/60 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                       <th className="pb-3">Ticket</th>
@@ -302,7 +339,26 @@ export function HistorialPage() {
             {/* Cierres del día */}
             <div className="rounded-2xl border border-pink-100 bg-white/80 p-6 shadow-sm backdrop-blur-xs">
               <h2 className="font-serif text-lg font-bold text-slate-900">Cierres del día</h2>
-              {cierres.length === 0 ? (
+              {cargando ? (
+                <div className="mt-4 space-y-4" role="status" aria-label="Cargando cierres">
+                  <div className="rounded-xl border border-slate-100 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="skeleton h-4 w-2/3 rounded" />
+                      <div className="skeleton h-4 w-16 rounded" />
+                    </div>
+                    <div className="skeleton mt-1 h-3 w-full rounded" />
+                    <div className="mt-2 grid grid-cols-3 gap-1">
+                      <div className="skeleton h-3 rounded" />
+                      <div className="skeleton h-3 rounded" />
+                      <div className="skeleton h-3 rounded" />
+                    </div>
+                    <div className="mt-2 flex justify-between gap-2">
+                      <div className="skeleton h-3 w-2/3 rounded" />
+                      <div className="skeleton h-3 w-16 rounded" />
+                    </div>
+                  </div>
+                </div>
+              ) : cierres.length === 0 ? (
                 <p className="mt-2 text-sm text-slate-500">Sin cierres de caja este día.</p>
               ) : (
                 <ul className="mt-4 space-y-4">
@@ -341,7 +397,7 @@ export function HistorialPage() {
       {/* Detalle del ticket */}
       {ticket && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
-          <div className="flex max-h-[90vh] w-full max-w-md flex-col rounded-3xl bg-white p-6 shadow-2xl">
+          <div className="flex max-h-[90vh] w-full max-w-md flex-col rounded-3xl bg-white p-4 shadow-2xl sm:p-6">
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="font-serif text-2xl font-bold text-slate-900">

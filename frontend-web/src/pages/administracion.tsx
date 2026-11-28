@@ -56,11 +56,11 @@ export function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#FFF9F9] font-sans text-slate-800">
-      <main className="mx-auto max-w-7xl px-8 py-8">
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <h1 className="font-serif text-3xl font-bold text-[#2A1E24]">Dashboard Operativo</h1>
+      <main className="motion-enter mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <div className="mb-6 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <h1 className="font-serif text-2xl font-bold text-[#2A1E24] sm:text-3xl">Dashboard Operativo</h1>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {puedeCambiarSucursal && sucursales.length > 1 && (
               <select
                 value={sucursalElegida || usuario?.sucursalId || ''}
@@ -103,10 +103,62 @@ export function DashboardPage() {
         )}
 
         {cargando && !datos ? (
-          <div className="flex min-h-[50vh] items-center justify-center">
-            <p className="animate-pulse text-xs font-semibold uppercase tracking-wider text-pink-700">
-              Cargando Dashboard Operativo...
-            </p>
+          <div className="space-y-6" role="status" aria-label="Cargando dashboard">
+            <section className="motion-enter motion-delay-1 grid grid-cols-1 gap-6 md:grid-cols-3">
+              {Array.from({ length: 3 }, (_, i) => (
+                <div
+                  key={i}
+                  className={`motion-enter rounded-2xl border border-pink-100/70 bg-white p-6 shadow-2xs ${i === 1 ? "motion-delay-1" : i === 2 ? "motion-delay-2" : ""}`}
+                >
+                  <div className="skeleton h-4 w-28 rounded" />
+                  <div className="skeleton mt-2 h-10 w-40 rounded" />
+                  <div className="skeleton mt-1 h-4 w-32 rounded" />
+                </div>
+              ))}
+            </section>
+            <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="min-h-[280px] rounded-2xl border border-pink-100/70 bg-white p-6 shadow-2xs lg:col-span-4">
+                <div className="skeleton h-6 w-48 rounded" />
+                <div className="mt-8 space-y-6">
+                  {Array.from({ length: 4 }, (_, i) => (
+                    <div key={i}>
+                      <div className="skeleton h-3 w-full rounded" />
+                      <div className="skeleton mt-2 h-2 w-3/4 rounded-full" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="min-h-[280px] rounded-2xl border border-pink-100/70 bg-white p-6 shadow-2xs lg:col-span-8">
+                <div className="skeleton mb-6 h-7 w-56 rounded" />
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[500px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-pink-100/80 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <th className="pb-3.5 pl-2">PRODUCTO</th>
+                        <th className="pb-3.5">SKU</th>
+                        <th className="pb-3.5 text-center">UDS</th>
+                        <th className="pb-3.5 pr-2 text-right">TOTAL</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-pink-50/70">
+                      {Array.from({ length: 3 }, (_, i) => (
+                        <tr key={i}>
+                          <td className="py-3.5 pl-2">
+                            <div className="flex items-center gap-3">
+                              <div className="skeleton h-10 w-10 shrink-0 rounded-xl" />
+                              <div className="skeleton h-4 w-2/3 rounded" />
+                            </div>
+                          </td>
+                          <td className="py-3.5"><div className="skeleton h-3 w-16 rounded" /></td>
+                          <td className="py-3.5"><div className="skeleton mx-auto h-4 w-8 rounded" /></td>
+                          <td className="py-3.5 pr-2"><div className="skeleton ml-auto h-4 w-16 rounded" /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
           </div>
         ) : stats ? (
           <div className={cargando ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
@@ -147,8 +199,8 @@ export function DashboardPage() {
             </section>
 
             {/* Categorías + productos más vendidos */}
-            <section className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="rounded-2xl border border-pink-100/70 bg-white p-6 shadow-2xs lg:col-span-4">
+            <section className="motion-enter motion-delay-2 mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="min-h-[280px] rounded-2xl border border-pink-100/70 bg-white p-6 shadow-2xs lg:col-span-4">
                 <h3 className="font-serif text-xl font-bold text-[#2A1E24]">Ventas por categoría</h3>
 
                 {datos.categorias.length === 0 ? (
@@ -175,14 +227,14 @@ export function DashboardPage() {
                 )}
               </div>
 
-              <div className="rounded-2xl border border-pink-100/70 bg-white p-6 shadow-2xs lg:col-span-8">
+              <div className="min-h-[280px] rounded-2xl border border-pink-100/70 bg-white p-6 shadow-2xs lg:col-span-8">
                 <h3 className="mb-6 font-serif text-xl font-bold text-[#2A1E24]">Productos más vendidos</h3>
 
                 {datos.productosTop.length === 0 ? (
                   <p className="text-sm text-slate-400">Sin ventas registradas.</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
+                    <table className="w-full min-w-[500px] text-left text-sm">
                       <thead>
                         <tr className="border-b border-pink-100/80 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                           <th className="pb-3.5 pl-2">PRODUCTO</th>

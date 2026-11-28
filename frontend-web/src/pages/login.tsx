@@ -31,14 +31,14 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#FDF9FA] px-4">
       <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
+        <div className="motion-enter mb-8 text-center">
           <h1 className="font-serif text-4xl font-bold tracking-tight text-pink-700">Chulamía</h1>
           <p className="mt-2 text-sm text-slate-500">Punto de venta · Inicia sesión para continuar</p>
         </div>
 
         <form
           onSubmit={enviar}
-          className="space-y-4 rounded-2xl border border-pink-100 bg-white p-6 shadow-sm"
+          className="motion-enter motion-delay-1 space-y-4 rounded-2xl border border-pink-100 bg-white p-5 shadow-sm sm:p-6"
         >
           {mensaje && (
             <div

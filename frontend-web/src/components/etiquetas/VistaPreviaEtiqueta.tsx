@@ -200,7 +200,7 @@ export default function VistaPreviaEtiqueta({
       onPointerUp={terminarArrastre}
       onPointerCancel={terminarArrastre}
       onPointerDown={() => onSeleccionar(null)}
-      className="touch-none select-none rounded-md shadow-md"
+      className="h-auto max-w-full touch-none select-none rounded-md shadow-md"
       style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
     >
       {/* Papel */}

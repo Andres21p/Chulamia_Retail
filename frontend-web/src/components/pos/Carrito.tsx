@@ -31,7 +31,7 @@ export default function Carrito({ sucursalNombre, cajaAbierta, onCobrar, onAbrir
   const puedeCobrar = cajaAbierta && renglones.length > 0;
 
   return (
-    <aside className="flex w-full flex-col rounded-2xl border border-pink-100 bg-white p-4 shadow-sm lg:sticky lg:top-6 lg:max-h-[calc(100vh-7rem)]">
+    <aside className="flex min-w-0 w-full flex-col rounded-2xl border border-pink-100 bg-white p-4 shadow-sm lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]">
       {/* Cabecera del ticket */}
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div className="flex items-center gap-2">

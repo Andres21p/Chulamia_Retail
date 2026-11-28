@@ -17,17 +17,20 @@ export function Header() {
   ];
 
   return (
-    <header className="border-b border-pink-100 bg-white">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-6">
+    <header className="sticky top-0 z-40 border-b border-pink-100 bg-white">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 sm:px-6">
         {/* Logo */}
-        <div className="py-4">
+        <div className="shrink-0 py-2 lg:py-4">
           <h1 className="font-serif text-2xl font-bold tracking-tight text-pink-700">
             Chulamía
           </h1>
         </div>
 
         {/* Navegación por pestañas con NavLink */}
-        <nav className="flex space-x-6" aria-label="Tabs">
+        <nav
+          className="order-3 -mx-4 flex w-[calc(100%+2rem)] min-w-0 gap-5 overflow-x-auto px-4 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6 md:order-none md:mx-0 md:w-auto md:flex-1 md:justify-center md:gap-4 lg:gap-6"
+          aria-label="Tabs"
+        >
           {navItems.map((item) => (
             <NavLink
               key={item.path}
@@ -46,7 +49,7 @@ export function Header() {
         </nav>
 
         {/* Estado de caja + Botón de cobro */}
-        <div className="flex items-center gap-4 py-3">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 py-2 sm:gap-4 lg:shrink-0 lg:py-3">
           <EstadoCaja />
 
           <Link
@@ -59,8 +62,8 @@ export function Header() {
           {/* Usuario con sesión */}
           {usuario && (
             <div className="flex items-center gap-3 border-l border-pink-100 pl-4">
-              <div className="whitespace-nowrap text-right leading-tight">
-                <p className="text-sm font-semibold text-slate-800">{usuario.nombre}</p>
+              <div className="min-w-0 text-right leading-tight">
+                <p className="break-words text-sm font-semibold text-slate-800">{usuario.nombre}</p>
                 <p className="text-[11px] text-slate-500">
                   {NOMBRE_ROL[usuario.rol]}
                   {usuario.sucursalNombre ? ` · ${usuario.sucursalNombre}` : ''}

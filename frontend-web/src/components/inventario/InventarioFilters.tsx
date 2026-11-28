@@ -6,6 +6,7 @@ type Props = {
   soloBajoStock: boolean;
   setSoloBajoStock: (valor: boolean) => void;
   totalProductos: number;
+  cargando: boolean;
 };
 
 export default function InventarioFilters({
@@ -14,10 +15,11 @@ export default function InventarioFilters({
   soloBajoStock,
   setSoloBajoStock,
   totalProductos,
+  cargando,
 }: Props) {
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-      <div className="relative flex-1">
+    <div className="mb-6 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="relative min-w-0 flex-1">
         <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
           <Barcode className="h-5 w-5 text-slate-400" />
         </div>
@@ -31,7 +33,7 @@ export default function InventarioFilters({
         />
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <button
           type="button"
           onClick={() => setSoloBajoStock(false)}
@@ -41,7 +43,13 @@ export default function InventarioFilters({
               : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
-          Todos ({totalProductos})
+          Todos (
+          {cargando ? (
+            <span className="skeleton inline-block h-4 w-6 rounded align-middle" role="status" aria-label="Cargando cantidad" />
+          ) : (
+            totalProductos
+          )}
+          )
         </button>
 
         <button

@@ -14,7 +14,7 @@ export default function TicketModal({ ticket, onNuevaVenta }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[90vh] w-full max-w-sm flex-col rounded-2xl bg-white p-6 shadow-xl">
+      <div className="flex max-h-[90vh] w-full max-w-sm flex-col overflow-hidden rounded-2xl bg-white p-4 shadow-xl sm:p-6">
         <div className="mb-4 flex flex-col items-center gap-1 text-center">
           <CheckCircle2 className="h-10 w-10 text-emerald-500" />
           <h2 className="font-serif text-xl font-bold text-[#3B2936]">Venta registrada</h2>

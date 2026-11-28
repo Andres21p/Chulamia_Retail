@@ -97,7 +97,7 @@ export default function CerrarCajaModal({ onCerrar }: Props) {
   if (cierre) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-        <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+        <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:p-6">
           {encabezado("Caja cerrada")}
           <div className="my-4 flex flex-col items-center gap-2 text-center">
             <CheckCircle2 className="h-10 w-10 text-emerald-500" />
@@ -133,7 +133,7 @@ export default function CerrarCajaModal({ onCerrar }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-4 shadow-xl sm:p-6">
         {encabezado("Cerrar caja · arqueo")}
         {t && (
           <p className="mb-4 text-xs text-slate-500">

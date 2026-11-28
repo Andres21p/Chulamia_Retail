@@ -335,7 +335,7 @@ export const InventarioPage = () => {
 
   return (
     <div className="min-h-screen bg-[#FDF9FA] font-sans">
-      <main className="mx-auto max-w-7xl px-6 py-8">
+      <main className="motion-enter mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
 
         <InventarioHeader
           onNuevoProducto={puedeEditar ? abrirModalNuevo : undefined}
@@ -343,7 +343,7 @@ export const InventarioPage = () => {
         />
 
         {puedeCambiarSucursal && sucursales.length > 1 && (
-          <div className="mb-4 flex items-center gap-3">
+          <div className="mb-4 flex min-w-0 flex-wrap items-center gap-3">
             <label htmlFor="sucursal-inventario" className="text-sm font-semibold text-slate-600">
               Sucursal:
             </label>
@@ -354,7 +354,7 @@ export const InventarioPage = () => {
                 setCargando(true);
                 setSucursalElegida(e.target.value);
               }}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-[#B82B6E] focus:outline-none"
+              className="max-w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-[#B82B6E] focus:outline-none"
             >
               {sucursales.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -382,6 +382,7 @@ export const InventarioPage = () => {
           soloBajoStock={soloBajoStock}
           setSoloBajoStock={setSoloBajoStock}
           totalProductos={productos.length}
+          cargando={cargandoTabla}
         />
 
         <InventarioTable
