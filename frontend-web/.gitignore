@@ -25,3 +25,6 @@ dist-ssr
 
 # Variables de entorno locales
 .env
+
+# Migraciones SQL (no se versionan)
+backend/sql/migraciones/
