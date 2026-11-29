@@ -25,6 +25,7 @@ interface ProductoApiRow {
   precio_normal: number;
   precio_promocional: number | null;
   stock_minimo: number;
+  stock_maximo: number | null;
   foto_url: string | null;
   estado: EstadoProducto;
   descontinuado_en: string | null;
@@ -52,6 +53,7 @@ function mapearProducto(row: ProductoApiRow, stockActual = 0): Producto {
     precioPromocional:
       row.precio_promocional !== null ? Number(row.precio_promocional) : undefined,
     stockMinimo: Number(row.stock_minimo),
+    stockMaximo: row.stock_maximo != null ? Number(row.stock_maximo) : undefined,
     stockActual,
     fotoUrl: row.foto_url ?? undefined,
     estado: row.estado,
@@ -61,11 +63,23 @@ function mapearProducto(row: ProductoApiRow, stockActual = 0): Producto {
   };
 }
 
+// Error del API que trae un código para reaccionar (ej. SOBRESTOCK, PROVEEDOR_DISTINTO)
+export class ApiError extends Error {
+  readonly codigo?: string;
+  readonly datos: Record<string, unknown>;
+
+  constructor(mensaje: string, datos: Record<string, unknown>) {
+    super(mensaje);
+    this.codigo = typeof datos.codigo === 'string' ? datos.codigo : undefined;
+    this.datos = datos;
+  }
+}
+
 async function manejarRespuesta<T>(respuesta: Response): Promise<T> {
   if (respuesta.status === 204) return undefined as T;
   const datos = await respuesta.json().catch(() => ({}));
   if (!respuesta.ok) {
-    throw new Error(datos.mensaje || 'Error de comunicación con el servidor.');
+    throw new ApiError(datos.mensaje || 'Error de comunicación con el servidor.', datos);
   }
   return datos as T;
 }
@@ -137,6 +151,7 @@ export async function crearProducto(datos: ProductoFormInput): Promise<Producto>
       precio_normal: datos.precioNormal,
       precio_promocional: null, // no hay promociones por ahora
       stock_minimo: datos.stockMinimo,
+      stock_maximo: datos.stockMaximo ?? null,
       foto_url: datos.fotoUrl || null,
       estado: datos.estado,
     }),
@@ -164,6 +179,7 @@ export async function actualizarProducto(
       precio_normal: datos.precioNormal,
       precio_promocional: null, // no hay promociones por ahora
       stock_minimo: datos.stockMinimo,
+      stock_maximo: datos.stockMaximo ?? null,
       foto_url: datos.fotoUrl || null,
       estado: datos.estado,
     }),
@@ -185,6 +201,9 @@ export async function registrarMovimientoStock(
       tipo: movimiento.tipo,
       cantidad: movimiento.cantidad,
       motivo: movimiento.motivo || undefined,
+      proveedor: movimiento.proveedor || undefined,
+      confirmar_sobrestock: movimiento.confirmarSobrestock || undefined,
+      confirmar_proveedor: movimiento.confirmarProveedor || undefined,
     }),
   });
 

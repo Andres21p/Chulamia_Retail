@@ -30,6 +30,7 @@ export interface Producto {
   precioNormal: number; // precio de venta
   precioPromocional?: number; // sin uso por ahora (no hay promociones)
   stockMinimo: number;
+  stockMaximo?: number; // sin valor = sin límite
   stockActual: number;
   fotoUrl?: string;
   estado: EstadoProducto;
@@ -48,6 +49,7 @@ export interface ProductoFormInput {
   precioCosto: number;
   precioNormal: number; // precio de venta
   stockMinimo: number;
+  stockMaximo?: number; // vacío = sin límite
   fotoUrl?: string;
   estado: EstadoProducto;
 }
@@ -60,6 +62,10 @@ export interface MovimientoInventarioInput {
   tipo: TipoMovimiento;
   cantidad: number;
   motivo?: string;
+  proveedor?: string; // obligatorio en entradas
+  // Advertencias que el usuario ya confirmó en el SweetAlert
+  confirmarSobrestock?: boolean;
+  confirmarProveedor?: boolean;
 }
 
 export interface Existencia {

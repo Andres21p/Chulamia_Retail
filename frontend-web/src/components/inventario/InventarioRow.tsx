@@ -22,6 +22,10 @@ export default function InventarioRow({
   const isLowStock =
     producto.stockActual <= producto.stockMinimo;
 
+  const isOverStock =
+    producto.stockMaximo !== undefined &&
+    producto.stockActual > producto.stockMaximo;
+
 
   return (
     <tr className="group border-b border-slate-100 last:border-0 transition-colors hover:bg-pink-50/30">
@@ -64,16 +68,21 @@ export default function InventarioRow({
           className={`inline-flex items-center justify-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${
             isLowStock
               ? "bg-rose-50 text-rose-700 ring-rose-200"
-              : "bg-white text-slate-600 ring-slate-200"
+              : isOverStock
+                ? "bg-amber-50 text-amber-700 ring-amber-200"
+                : "bg-white text-slate-600 ring-slate-200"
           }`}
         >
           {isLowStock
             ? `Bajo · ${producto.stockActual} uds.`
-            : `${producto.stockActual} uds.`}
+            : isOverStock
+              ? `Sobrestock · ${producto.stockActual} uds.`
+              : `${producto.stockActual} uds.`}
         </span>
 
         <div className="mt-1 pl-1 text-[11px] text-slate-400">
           Mín: {producto.stockMinimo}
+          {producto.stockMaximo !== undefined && ` · Máx: ${producto.stockMaximo}`}
         </div>
       </td>
 

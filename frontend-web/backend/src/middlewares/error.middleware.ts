@@ -2,10 +2,13 @@ import type { NextFunction, Request, Response } from "express";
 
 export class AppError extends Error {
   public readonly statusCode: number;
+  // Datos extra para que el frontend reaccione (ej. { codigo: "SOBRESTOCK", ... })
+  public readonly detalles?: Record<string, unknown>;
 
-  constructor(statusCode: number, message: string) {
+  constructor(statusCode: number, message: string, detalles?: Record<string, unknown>) {
     super(message);
     this.statusCode = statusCode;
+    this.detalles = detalles;
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }
@@ -23,7 +26,7 @@ export function errorMiddleware(
   void _next;
 
   if (err instanceof AppError) {
-    res.status(err.statusCode).json({ mensaje: err.message });
+    res.status(err.statusCode).json({ mensaje: err.message, ...err.detalles });
     return;
   }
 
