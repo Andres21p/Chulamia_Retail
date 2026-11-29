@@ -32,6 +32,7 @@ export interface Producto {
   precio_normal: number; // precio de venta
   precio_promocional: number | null; // sin uso por ahora (no hay promociones)
   stock_minimo: number;
+  stock_maximo: number | null; // null = sin límite
   foto_url: string | null;
   estado: EstadoProducto;
   descontinuado_en: Date | null;
@@ -50,6 +51,7 @@ export interface NuevoProducto {
   precio_normal: number; // precio de venta
   precio_promocional?: number | null;
   stock_minimo?: number;
+  stock_maximo?: number | null;
   foto_url?: string | null;
   estado?: EstadoProducto;
 }

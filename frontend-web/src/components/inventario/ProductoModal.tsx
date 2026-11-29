@@ -216,7 +216,7 @@ export default function ProductoModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 Precio de Costo *
@@ -277,6 +277,30 @@ export default function ProductoModal({
                 }
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#B82B6E] focus:outline-none"
               />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Stock Máximo
+              </label>
+
+              <input
+                type="number"
+                min={Math.max(1, formProducto.stockMinimo)}
+                value={formProducto.stockMaximo ?? ""}
+                onChange={(e) =>
+                  setFormProducto({
+                    ...formProducto,
+                    stockMaximo:
+                      e.target.value === "" ? undefined : Number(e.target.value),
+                  })
+                }
+                placeholder="Sin límite"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#B82B6E] focus:outline-none"
+              />
+              <p className="mt-1 text-[11px] text-slate-400">
+                Al pasarlo con una entrada se pedirá confirmación.
+              </p>
             </div>
           </div>
 

@@ -49,6 +49,10 @@ export async function crearMovimientoInventario(
     throw new AppError(400, "Una entrada de inventario debe tener cantidad positiva.");
   }
 
+  if (datos.tipo === "entrada" && (typeof datos.proveedor !== "string" || datos.proveedor.trim() === "")) {
+    throw new AppError(400, "Indica el proveedor de la entrada.");
+  }
+
   if (datos.tipo === "merma" && cantidad > 0) {
     throw new AppError(400, "Una merma debe enviarse con cantidad negativa (ej. -2).");
   }
@@ -60,6 +64,9 @@ export async function crearMovimientoInventario(
     cantidad,
     usuario_id: usuario.id,
     motivo: datos.motivo,
+    proveedor: typeof datos.proveedor === "string" ? datos.proveedor : undefined,
+    confirmar_sobrestock: datos.confirmar_sobrestock === true,
+    confirmar_proveedor: datos.confirmar_proveedor === true,
   });
 
   res.status(201).json({

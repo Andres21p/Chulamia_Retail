@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Swal from "sweetalert2";
 
 import type {
   Categoria,
+  MovimientoInventarioInput,
   Producto,
   ProductoFormInput,
   TipoMovimiento,
 } from "../types/inventario";
 
 import {
+  ApiError,
   actualizarProducto,
   crearProducto,
   obtenerCategorias,
@@ -52,6 +55,47 @@ const FORM_INICIAL: ProductoFormInput = {
   fotoUrl: "",
   estado: "a_la_venta",
 };
+
+const COLOR_PRIMARIO = "#B82B6E";
+
+function escaparHtml(texto: string): string {
+  return texto
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function confirmarProveedorDistinto(err: ApiError): Promise<boolean> {
+  const anterior = escaparHtml(String(err.datos.ultimo_proveedor ?? ""));
+  const actual = escaparHtml(String(err.datos.proveedor ?? ""));
+  const { isConfirmed } = await Swal.fire({
+    icon: "question",
+    title: "Proveedor diferente",
+    html: `La última entrada de este producto fue de <b>${anterior}</b> y esta es de <b>${actual}</b>.<br/>¿Registrar la entrada de todos modos?`,
+    showCancelButton: true,
+    confirmButtonText: "Sí, registrar",
+    cancelButtonText: "Cancelar",
+    confirmButtonColor: COLOR_PRIMARIO,
+    reverseButtons: true,
+  });
+  return isConfirmed;
+}
+
+async function confirmarSobrestock(err: ApiError): Promise<boolean> {
+  const { stock_actual, stock_maximo, nuevo_stock, excedente } = err.datos;
+  const { isConfirmed } = await Swal.fire({
+    icon: "warning",
+    title: "Sobrestock",
+    html: `Existencia actual: <b>${stock_actual}</b> · Stock máximo: <b>${stock_maximo}</b><br/>Con este movimiento quedaría en <b>${nuevo_stock}</b> (<b>${excedente}</b> de más).<br/><br/>¿Es correcto?`,
+    showCancelButton: true,
+    confirmButtonText: "Sí, registrar",
+    cancelButtonText: "Revisar cantidad",
+    confirmButtonColor: COLOR_PRIMARIO,
+    reverseButtons: true,
+  });
+  return isConfirmed;
+}
 
 export const InventarioPage = () => {
   const sucursalPropia = useUsuario()?.sucursalId ?? null;
@@ -115,6 +159,9 @@ export const InventarioPage = () => {
     useState<number>(1);
 
   const [motivoMovimiento, setMotivoMovimiento] =
+    useState("");
+
+  const [proveedorMovimiento, setProveedorMovimiento] =
     useState("");
 
   const [guardandoStock, setGuardandoStock] =
@@ -223,6 +270,7 @@ export const InventarioPage = () => {
       precioCosto: producto.precioCosto ?? 0,
       precioNormal: producto.precioNormal,
       stockMinimo: producto.stockMinimo,
+      stockMaximo: producto.stockMaximo,
       fotoUrl: producto.fotoUrl ?? "",
       estado: producto.estado,
     });
@@ -239,6 +287,15 @@ export const InventarioPage = () => {
     setGuardandoProducto(true);
     setErrorModalProducto("");
 
+    if (
+      formProducto.stockMaximo !== undefined &&
+      formProducto.stockMaximo < formProducto.stockMinimo
+    ) {
+      setErrorModalProducto("El stock máximo no puede ser menor al stock mínimo.");
+      setGuardandoProducto(false);
+      return;
+    }
+
     try {
       if (productoEditando) {
         await actualizarProducto(
@@ -250,6 +307,20 @@ export const InventarioPage = () => {
       }
 
       setModalProductoAbierto(false);
+
+      // Si el nuevo máximo queda por debajo de lo que ya hay en la sucursal, se avisa
+      if (
+        productoEditando &&
+        formProducto.stockMaximo !== undefined &&
+        productoEditando.stockActual > formProducto.stockMaximo
+      ) {
+        void Swal.fire({
+          icon: "warning",
+          title: "Sobrestock",
+          html: `La existencia actual de <b>${escaparHtml(productoEditando.nombre)}</b> es de <b>${productoEditando.stockActual}</b> uds. y el nuevo stock máximo es <b>${formProducto.stockMaximo}</b>.`,
+          confirmButtonColor: COLOR_PRIMARIO,
+        });
+      }
 
       await cargarDatos();
     } catch (err) {
@@ -268,6 +339,7 @@ export const InventarioPage = () => {
     setTipoMovimiento("entrada");
     setCantidadMovimiento(1);
     setMotivoMovimiento("");
+    setProveedorMovimiento("");
     setErrorModalStock("");
   };
 
@@ -312,13 +384,37 @@ export const InventarioPage = () => {
             ? Math.abs(cantidadMovimiento)
             : cantidadMovimiento;
 
-      await registrarMovimientoStock({
+      const movimiento: MovimientoInventarioInput = {
         productoId: productoStock.id,
         sucursalId,
         tipo: tipoMovimiento,
         cantidad: cantidadFinal,
         motivo: motivoMovimiento.trim() || undefined,
-      });
+        proveedor:
+          tipoMovimiento === "entrada"
+            ? proveedorMovimiento.trim() || undefined
+            : undefined,
+      };
+
+      // El servidor puede pedir confirmación (proveedor distinto o sobrestock);
+      // se pregunta con un SweetAlert y se reintenta con la advertencia aceptada.
+      for (;;) {
+        try {
+          await registrarMovimientoStock(movimiento);
+          break;
+        } catch (err) {
+          if (!(err instanceof ApiError)) throw err;
+          if (err.codigo === "PROVEEDOR_DISTINTO") {
+            if (!(await confirmarProveedorDistinto(err))) return;
+            movimiento.confirmarProveedor = true;
+          } else if (err.codigo === "SOBRESTOCK") {
+            if (!(await confirmarSobrestock(err))) return;
+            movimiento.confirmarSobrestock = true;
+          } else {
+            throw err;
+          }
+        }
+      }
 
       setProductoStock(null);
       await cargarDatos();
@@ -422,6 +518,8 @@ export const InventarioPage = () => {
         setCantidadMovimiento={setCantidadMovimiento}
         motivoMovimiento={motivoMovimiento}
         setMotivoMovimiento={setMotivoMovimiento}
+        proveedor={proveedorMovimiento}
+        setProveedor={setProveedorMovimiento}
         onGuardar={handleGuardarStock}
         onCerrar={() => setProductoStock(null)}
         guardando={guardandoStock}

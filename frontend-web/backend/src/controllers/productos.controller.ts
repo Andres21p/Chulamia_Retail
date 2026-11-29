@@ -59,6 +59,20 @@ function validarDatosProducto(datos: Partial<NuevoProducto>): void {
     }
   }
 
+  const stockMinimo = Number(datos.stock_minimo ?? 0);
+  if (!Number.isInteger(stockMinimo) || stockMinimo < 0) {
+    throw new AppError(400, "El stock mínimo debe ser un número entero mayor o igual a 0.");
+  }
+  if (datos.stock_maximo !== undefined && datos.stock_maximo !== null) {
+    const stockMaximo = Number(datos.stock_maximo);
+    if (!Number.isInteger(stockMaximo) || stockMaximo <= 0) {
+      throw new AppError(400, "El stock máximo debe ser un número entero mayor a 0.");
+    }
+    if (stockMaximo < stockMinimo) {
+      throw new AppError(400, "El stock máximo no puede ser menor al stock mínimo.");
+    }
+  }
+
   if (datos.estado !== undefined && !esEstadoValido(datos.estado)) {
     throw new AppError(400, "El estado del producto no es válido.");
   }

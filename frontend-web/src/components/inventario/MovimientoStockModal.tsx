@@ -10,6 +10,8 @@ type Props = {
   setCantidadMovimiento: (cantidad: number) => void;
   motivoMovimiento: string;
   setMotivoMovimiento: (motivo: string) => void;
+  proveedor: string;
+  setProveedor: (proveedor: string) => void;
   onGuardar: (e: FormEvent<HTMLFormElement>) => void;
   onCerrar: () => void;
   guardando: boolean;
@@ -24,6 +26,8 @@ export default function MovimientoStockModal({
   setCantidadMovimiento,
   motivoMovimiento,
   setMotivoMovimiento,
+  proveedor,
+  setProveedor,
   onGuardar,
   onCerrar,
   guardando,
@@ -42,6 +46,7 @@ export default function MovimientoStockModal({
 
             <p className="text-xs text-slate-500">
               {producto.nombre} · Actual: {producto.stockActual} uds.
+              {producto.stockMaximo !== undefined && ` · Máx: ${producto.stockMaximo}`}
             </p>
           </div>
 
@@ -105,6 +110,24 @@ export default function MovimientoStockModal({
             />
           </div>
 
+          {tipoMovimiento === "entrada" && (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Proveedor *
+              </label>
+
+              <input
+                type="text"
+                required
+                maxLength={100}
+                value={proveedor}
+                onChange={(e) => setProveedor(e.target.value)}
+                placeholder="Ej. Distribuidora de maquillaje"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#B82B6E] focus:outline-none"
+              />
+            </div>
+          )}
+
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
               Motivo (Opcional)
@@ -116,7 +139,7 @@ export default function MovimientoStockModal({
               onChange={(e) =>
                 setMotivoMovimiento(e.target.value)
               }
-              placeholder="Ej. Surtido de proveedor o conteo físico"
+              placeholder={tipoMovimiento === "entrada" ? "Ej. Pedido semanal" : "Ej. Conteo físico o producto dañado"}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#B82B6E] focus:outline-none"
             />
           </div>

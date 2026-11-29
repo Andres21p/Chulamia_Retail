@@ -15,6 +15,7 @@ export interface ExistenciaSucursal {
   tono: string | null;
   precio_normal: number;
   stock_minimo: number;
+  stock_maximo: number | null;
   cantidad: number;
   actualizado_en: Date;
 }
@@ -26,4 +27,9 @@ export interface NuevoMovimientoInventario {
   cantidad: number; 
   usuario_id: string;
   motivo?: string;
+  // Solo en entradas: se guarda al inicio del motivo como "Proveedor: X"
+  proveedor?: string;
+  // Advertencias que el usuario ya vio y aceptó en el frontend
+  confirmar_sobrestock?: boolean;
+  confirmar_proveedor?: boolean;
 }
