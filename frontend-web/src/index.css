@@ -72,3 +72,12 @@
     animation: none;
   }
 }
+/* Oculta las barras de desplazamiento en toda la app (el scroll sigue funcionando) */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}
