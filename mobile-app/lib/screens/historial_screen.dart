@@ -1,7 +1,8 @@
 // lib/screens/historial_screen.dart
 import 'package:flutter/material.dart';
-import '../data/chulamia_db.dart';
 import '../models/venta.dart';
+import '../services/chulamia_api.dart';
+import '../widgets/avisos.dart';
 import '../widgets/ticket_tile.dart';
 import 'detalle_venta_screen.dart';
 
@@ -13,7 +14,7 @@ class HistorialScreen extends StatefulWidget {
 }
 
 class _HistorialScreenState extends State<HistorialScreen> {
-  final _db = ChulamiaDb.instancia;
+  final _api = ChulamiaApi.instancia;
   List<Venta> _ventas = [];
   bool _cargando = true;
 
@@ -24,12 +25,18 @@ class _HistorialScreenState extends State<HistorialScreen> {
   }
 
   Future<void> _cargar() async {
-    final lista = await _db.obtenerVentas();
-    if (!mounted) return;
-    setState(() {
-      _ventas = lista;
-      _cargando = false;
-    });
+    try {
+      final lista = await _api.obtenerVentas();
+      if (!mounted) return;
+      setState(() {
+        _ventas = lista;
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _cargando = false);
+      mostrarError(context, e);
+    }
   }
 
   double get _totalTurno => _ventas
@@ -48,23 +55,31 @@ class _HistorialScreenState extends State<HistorialScreen> {
     }
   }
 
-  void _mostrarModalCierreCaja() {
-    final completadas =
-        _ventas.where((v) => v.estado == 'completada').toList();
-
-    final totalTarjeta = completadas
-        .where((v) => v.metodoPagoDb == 'tarjeta')
-        .fold(0.0, (s, v) => s + v.total);
-    final totalEfectivo = completadas
-        .where((v) => v.metodoPagoDb == 'efectivo')
-        .fold(0.0, (s, v) => s + v.total);
-    final totalTransf = completadas
-        .where((v) => v.metodoPagoDb == 'transferencia_qr')
-        .fold(0.0, (s, v) => s + v.total);
+  Future<void> _mostrarModalCierreCaja() async {
+    // Los totales del arqueo los calcula el servidor a partir de la caja abierta
+    ResumenTurno? resumen;
+    try {
+      resumen = await _api.obtenerTurnoActivo();
+    } catch (e) {
+      if (mounted) mostrarError(context, e);
+      return;
+    }
+    if (!mounted) return;
+    if (resumen == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No hay una caja abierta en esta sucursal.'),
+        ),
+      );
+      return;
+    }
+    final turno = resumen;
 
     final efectivoCtrl =
-        TextEditingController(text: totalEfectivo.toStringAsFixed(2));
+        TextEditingController(text: turno.efectivoEsperado.toStringAsFixed(2));
     final notasCtrl = TextEditingController();
+    bool cerrando = false;
+    String? errorCierre;
 
     showModalBottomSheet(
       context: context,
@@ -73,7 +88,8 @@ class _HistorialScreenState extends State<HistorialScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
         padding: EdgeInsets.fromLTRB(
           20,
           20,
@@ -84,26 +100,30 @@ class _HistorialScreenState extends State<HistorialScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Cierre de Caja · Turno Matutino',
-              style: TextStyle(
+            Text(
+              'Cierre de Caja · Turno ${turno.turnoNombre}',
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF2D1B22),
               ),
             ),
             const SizedBox(height: 16),
-            _filaCierre('Tickets completados', '${completadas.length}'),
+            _filaCierre('Tickets completados', '${turno.ventasCount}'),
             _filaCierre('Cobros con Tarjeta',
-                '\$${totalTarjeta.toStringAsFixed(2)}'),
-            _filaCierre('Cobros en Efectivo (esperado)',
-                '\$${totalEfectivo.toStringAsFixed(2)}'),
+                '\$${turno.totalTarjeta.toStringAsFixed(2)}'),
+            _filaCierre('Cobros en Efectivo',
+                '\$${turno.totalEfectivo.toStringAsFixed(2)}'),
             _filaCierre('Cobros Transf. / QR',
-                '\$${totalTransf.toStringAsFixed(2)}'),
+                '\$${turno.totalTransferencia.toStringAsFixed(2)}'),
+            _filaCierre('Fondo inicial',
+                '\$${turno.fondoInicial.toStringAsFixed(2)}'),
+            _filaCierre('Efectivo esperado en gaveta',
+                '\$${turno.efectivoEsperado.toStringAsFixed(2)}'),
             const Divider(height: 24),
             _filaCierre(
               'Total del turno',
-              '\$${_totalTurno.toStringAsFixed(2)}',
+              '\$${turno.totalVentas.toStringAsFixed(2)}',
               esTotal: true,
             ),
             const SizedBox(height: 14),
@@ -124,36 +144,69 @@ class _HistorialScreenState extends State<HistorialScreen> {
                 prefixIcon: Icon(Icons.notes_outlined),
               ),
             ),
+            if (errorCierre != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                errorCierre!,
+                style: const TextStyle(color: Color(0xFFC62828), fontSize: 13),
+              ),
+            ],
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
               height: 48,
               child: FilledButton(
-                onPressed: () async {
-                  final contado =
-                      double.tryParse(efectivoCtrl.text.trim()) ?? totalEfectivo;
-                  await _db.registrarCierreCaja(
-                    efectivoContado: contado,
-                    notas: notasCtrl.text.trim().isEmpty
-                        ? null
-                        : notasCtrl.text.trim(),
-                  );
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Corte de caja registrado correctamente'),
-                    ),
-                  );
-                },
-                child: const Text(
-                  'Confirmar cierre de turno',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                onPressed: cerrando
+                    ? null
+                    : () async {
+                        final contado =
+                            double.tryParse(efectivoCtrl.text.trim());
+                        if (contado == null || contado < 0) {
+                          setModalState(() => errorCierre =
+                              'Escribe el efectivo contado en la gaveta.');
+                          return;
+                        }
+                        setModalState(() {
+                          cerrando = true;
+                          errorCierre = null;
+                        });
+                        try {
+                          await _api.cerrarCaja(
+                            turnoId: turno.turnoId,
+                            efectivoContado: contado,
+                            notas: notasCtrl.text.trim().isEmpty
+                                ? null
+                                : notasCtrl.text.trim(),
+                          );
+                        } catch (e) {
+                          if (ctx.mounted) {
+                            setModalState(() {
+                              cerrando = false;
+                              errorCierre = e.toString();
+                            });
+                          }
+                          return;
+                        }
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content:
+                                Text('Corte de caja registrado correctamente'),
+                          ),
+                        );
+                        await _cargar();
+                      },
+                child: Text(
+                  cerrando ? 'Cerrando...' : 'Confirmar cierre de turno',
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
           ],
         ),
+      ),
       ),
     );
   }

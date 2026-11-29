@@ -1,7 +1,8 @@
 // lib/screens/catalogo_screen.dart
 import 'package:flutter/material.dart';
-import '../data/chulamia_db.dart';
 import '../models/producto.dart';
+import '../services/chulamia_api.dart';
+import '../widgets/avisos.dart';
 import '../widgets/producto_avatar.dart';
 
 class CatalogoScreen extends StatefulWidget {
@@ -12,7 +13,7 @@ class CatalogoScreen extends StatefulWidget {
 }
 
 class _CatalogoScreenState extends State<CatalogoScreen> {
-  final _db = ChulamiaDb.instancia;
+  final _api = ChulamiaApi.instancia;
   final _busquedaCtrl = TextEditingController();
 
   List<Producto> _productos = [];
@@ -32,12 +33,18 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
   }
 
   Future<void> _cargar() async {
-    final lista = await _db.obtenerProductos();
-    if (!mounted) return;
-    setState(() {
-      _productos = lista;
-      _cargando = false;
-    });
+    try {
+      final lista = await _api.obtenerProductos();
+      if (!mounted) return;
+      setState(() {
+        _productos = lista;
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _cargando = false);
+      mostrarError(context, e);
+    }
   }
 
   List<Producto> get _productosFiltrados {

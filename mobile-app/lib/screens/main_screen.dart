@@ -1,9 +1,11 @@
 // lib/screens/main_screen.dart
 import 'package:flutter/material.dart';
+import '../services/chulamia_api.dart';
 import '../widgets/chulamia_header.dart';
 import 'catalogo_screen.dart';
 import 'dashboard_screen.dart';
 import 'historial_screen.dart';
+import 'login_screen.dart';
 import 'venta_screen.dart';
 
 class MainScreen extends StatefulWidget {
@@ -23,10 +25,26 @@ class _MainScreenState extends State<MainScreen> {
     HistorialScreen(),
   ];
 
+  void _cerrarSesion() {
+    ChulamiaApi.instancia.cerrarSesion();
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final api = ChulamiaApi.instancia;
+    final subtitulo = [
+      api.sucursalNombre ?? 'Sin sucursal',
+      if (api.usuario != null) api.usuario!.nombre,
+    ].join(' · ');
+
     return Scaffold(
-      appBar: const ChulamiaHeader(),
+      appBar: ChulamiaHeader(
+        subtitulo: subtitulo,
+        alCerrarSesion: _cerrarSesion,
+      ),
       body: _pantallas[_indiceActual],
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(

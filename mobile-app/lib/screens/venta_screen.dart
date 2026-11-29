@@ -1,10 +1,10 @@
 // lib/screens/venta_screen.dart
 import 'package:flutter/material.dart';
-import '../data/chulamia_db.dart';
-import '../models/detalle_venta.dart';
 import '../models/item_carrito.dart';
 import '../models/producto.dart';
 import '../models/venta.dart';
+import '../services/chulamia_api.dart';
+import '../widgets/avisos.dart';
 import '../widgets/producto_venta_tile.dart';
 import 'detalle_venta_screen.dart';
 
@@ -16,7 +16,7 @@ class VentaScreen extends StatefulWidget {
 }
 
 class _VentaScreenState extends State<VentaScreen> {
-  final _db = ChulamiaDb.instancia;
+  final _api = ChulamiaApi.instancia;
   final _busquedaCtrl = TextEditingController();
 
   List<Producto> _productos = [];
@@ -37,12 +37,18 @@ class _VentaScreenState extends State<VentaScreen> {
   }
 
   Future<void> _cargar() async {
-    final lista = await _db.obtenerProductos();
-    if (!mounted) return;
-    setState(() {
-      _productos = lista;
-      _cargando = false;
-    });
+    try {
+      final lista = await _api.obtenerProductos();
+      if (!mounted) return;
+      setState(() {
+        _productos = lista;
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _cargando = false);
+      mostrarError(context, e);
+    }
   }
 
   List<Producto> get _productosFiltrados {
@@ -83,7 +89,8 @@ class _VentaScreenState extends State<VentaScreen> {
   double get _subtotalCarrito =>
       _carrito.fold(0.0, (suma, item) => suma + item.subtotal);
 
-  double get _totalEstimado => _subtotalCarrito * 1.16;
+  // Sin IVA ni descuentos: el total es la suma de los precios (igual que el servidor)
+  double get _totalEstimado => _subtotalCarrito;
 
   void _mostrarFiltros() {
     final categorias = [
@@ -134,8 +141,9 @@ class _VentaScreenState extends State<VentaScreen> {
   }
 
   void _mostrarModalCobro() {
-    bool esVip = false;
     String metodoPago = 'Tarjeta';
+    bool cobrando = false;
+    String? errorCobro;
 
     showModalBottomSheet(
       context: context,
@@ -147,11 +155,7 @@ class _VentaScreenState extends State<VentaScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final subtotal = _subtotalCarrito;
-            final descuento = esVip ? subtotal * 0.10 : 0.0;
-            final baseImponible = subtotal - descuento;
-            final iva = baseImponible * 0.16;
-            final total = baseImponible + iva;
+            final total = _subtotalCarrito;
 
             return Padding(
               padding: EdgeInsets.fromLTRB(
@@ -252,18 +256,6 @@ class _VentaScreenState extends State<VentaScreen> {
                     ),
                   ),
                   const Divider(height: 20),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    activeThumbColor: const Color(0xFF6A1B4D),
-                    title: const Text(
-                      'Miembro Chula VIP Oro (-10%)',
-                      style:
-                          TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                    ),
-                    value: esVip,
-                    onChanged: (val) => setModalState(() => esVip = val),
-                  ),
-                  const SizedBox(height: 8),
                   const Text(
                     'Método de pago',
                     style: TextStyle(
@@ -296,70 +288,67 @@ class _VentaScreenState extends State<VentaScreen> {
                     }).toList(),
                   ),
                   const Divider(height: 24),
-                  _filaImporte('Subtotal', subtotal),
-                  if (esVip)
-                    _filaImporte('Descuento Chula VIP (-10%)', -descuento),
-                  _filaImporte('Impuesto IVA (16%)', iva),
-                  const SizedBox(height: 6),
                   _filaImporte('Total a cobrar', total, esTotal: true),
+                  if (errorCobro != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      errorCobro!,
+                      style: const TextStyle(
+                        color: Color(0xFFC62828),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
                     height: 48,
                     child: FilledButton(
-                      onPressed: () async {
-                        final ahora = DateTime.now();
-                        final ventaId = ChulamiaDb.generarUuid();
-                        final folio =
-                            '#CH-${(1000 + ahora.millisecondsSinceEpoch % 9000)}';
-                        final fechaIso = ahora.toIso8601String();
+                      onPressed: cobrando
+                          ? null
+                          : () async {
+                              setModalState(() => cobrando = true);
+                              Venta nuevaVenta;
+                              try {
+                                // El servidor valida stock y caja abierta, y asigna folio y precios
+                                nuevaVenta = await _api.registrarVenta(
+                                  items: [
+                                    for (final item in _carrito)
+                                      (
+                                        productoId: item.producto.id,
+                                        cantidad: item.cantidad,
+                                      ),
+                                  ],
+                                  metodoPago:
+                                      Venta.normalizarMetodoPago(metodoPago),
+                                  total: total,
+                                );
+                              } catch (e) {
+                                if (ctx.mounted) {
+                                  setModalState(() {
+                                    cobrando = false;
+                                    errorCobro = e.toString();
+                                  });
+                                }
+                                return;
+                              }
 
-                        final nuevaVenta = Venta(
-                          id: ventaId,
-                          folio: folio,
-                          sucursalId: _db.sucursalActivaId,
-                          turnoId: _db.turnoActivoId,
-                          cajeroId: _db.cajeroActivoId,
-                          estado: 'completada',
-                          subtotal: subtotal,
-                          descuentoPromos: descuento,
-                          iva: iva,
-                          total: total,
-                          creadaEn: fechaIso,
-                          completadaEn: fechaIso,
-                          metodoPagoDb: Venta.normalizarMetodoPago(metodoPago),
-                        );
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              setState(() => _carrito.clear());
+                              await _cargar();
 
-                        final detalles = _carrito
-                            .map((item) => DetalleVenta(
-                                  id: ChulamiaDb.generarUuid(),
-                                  ventaId: ventaId,
-                                  productoId: item.producto.id,
-                                  nombreProducto: item.producto.nombre,
-                                  cantidad: item.cantidad,
-                                  precioUnitario: item.producto.precio,
-                                  totalLinea: item.subtotal,
-                                ))
-                            .toList();
-
-                        await _db.registrarVenta(nuevaVenta, detalles);
-
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        setState(() => _carrito.clear());
-                        await _cargar();
-
-                        if (!mounted) return;
-                        await Navigator.push(
-                          this.context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                DetalleVentaScreen(venta: nuevaVenta),
-                          ),
-                        );
-                      },
-                      child: const Text(
-                        'Confirmar cobro',
-                        style: TextStyle(
+                              if (!mounted) return;
+                              await Navigator.push(
+                                this.context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      DetalleVentaScreen(venta: nuevaVenta),
+                                ),
+                              );
+                            },
+                      child: Text(
+                        cobrando ? 'Cobrando...' : 'Confirmar cobro',
+                        style: const TextStyle(
                             fontSize: 15, fontWeight: FontWeight.bold),
                       ),
                     ),

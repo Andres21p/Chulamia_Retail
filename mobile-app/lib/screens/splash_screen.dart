@@ -1,7 +1,7 @@
 // lib/screens/splash_screen.dart
 import 'package:flutter/material.dart';
-import '../data/chulamia_db.dart';
-import 'main_screen.dart';
+import '../services/chulamia_api.dart';
+import 'login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -32,14 +32,15 @@ class _SplashScreenState extends State<SplashScreen>
     setState(() => _hayError = false);
 
     try {
+      // Comprueba que el backend responda antes de pedir el inicio de sesión
       await Future.wait([
-        ChulamiaDb.instancia.obtenerProductos(),
+        ChulamiaApi.instancia.verificarServidor(),
         Future.delayed(const Duration(milliseconds: 1600)),
       ]);
 
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainScreen()),
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
       );
     } catch (_) {
       if (!mounted) return;
@@ -149,13 +150,18 @@ class _SplashScreenState extends State<SplashScreen>
         ),
         const SizedBox(height: 8),
         const Text(
-          'No se pudo iniciar la aplicación. Inténtalo despues',
+          'No se pudo conectar con el servidor. Revisa que el backend esté encendido e inténtalo de nuevo.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13.5,
             color: Color(0xFF7A686E),
             height: 1.4,
           ),
+        ),
+        const SizedBox(height: 20),
+        FilledButton(
+          onPressed: _iniciarApp,
+          child: const Text('Reintentar'),
         ),
       ],
     );

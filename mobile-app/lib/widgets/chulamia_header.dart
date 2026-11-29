@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 
 class ChulamiaHeader extends StatelessWidget implements PreferredSizeWidget {
   final String subtitulo;
+  final VoidCallback? alCerrarSesion;
 
   const ChulamiaHeader({
     super.key,
-    this.subtitulo = 'Caja 01. Turno Matutino',
+    required this.subtitulo,
+    this.alCerrarSesion,
   });
 
   @override
@@ -35,7 +37,8 @@ class ChulamiaHeader extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Column(
+          Expanded(
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -60,20 +63,33 @@ class ChulamiaHeader extends StatelessWidget implements PreferredSizeWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    subtitulo,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFF7A686E),
+                  Flexible(
+                    child: Text(
+                      subtitulo,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF7A686E),
+                      ),
                     ),
                   ),
                 ],
               ),
             ],
           ),
+          ),
         ],
       ),
+      actions: [
+        if (alCerrarSesion != null)
+          IconButton(
+            tooltip: 'Cerrar sesión',
+            icon: const Icon(Icons.logout, color: Color(0xFF7A686E)),
+            onPressed: alCerrarSesion,
+          ),
+        const SizedBox(width: 4),
+      ],
       bottom: const PreferredSize(
         preferredSize: Size.fromHeight(1),
         child: Divider(

@@ -1,9 +1,10 @@
 // lib/screens/detalle_venta_screen.dart
 import 'package:flutter/material.dart';
-import '../data/chulamia_db.dart';
 import '../models/detalle_venta.dart';
 import '../models/producto.dart';
 import '../models/venta.dart';
+import '../services/chulamia_api.dart';
+import '../widgets/avisos.dart';
 import '../widgets/producto_avatar.dart';
 
 class DetalleVentaScreen extends StatefulWidget {
@@ -16,28 +17,34 @@ class DetalleVentaScreen extends StatefulWidget {
 }
 
 class _DetalleVentaScreenState extends State<DetalleVentaScreen> {
-  final _db = ChulamiaDb.instancia;
+  final _api = ChulamiaApi.instancia;
   List<DetalleVenta> _detalles = [];
   List<Producto> _productos = [];
   bool _cargando = true;
-  late String _estadoActual;
 
   @override
   void initState() {
     super.initState();
-    _estadoActual = widget.venta.estado;
     _cargar();
   }
 
   Future<void> _cargar() async {
-    final lista = await _db.obtenerDetallesVenta(widget.venta.id);
-    final prods = await _db.obtenerProductos();
-    if (!mounted) return;
-    setState(() {
-      _detalles = lista;
-      _productos = prods;
-      _cargando = false;
-    });
+    try {
+      final resultados = await Future.wait([
+        _api.obtenerDetallesVenta(widget.venta.id),
+        _api.obtenerProductos(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _detalles = resultados[0] as List<DetalleVenta>;
+        _productos = resultados[1] as List<Producto>;
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _cargando = false);
+      mostrarError(context, e);
+    }
   }
 
   String? _fotoDeProducto(String productoId) {
@@ -47,47 +54,9 @@ class _DetalleVentaScreenState extends State<DetalleVentaScreen> {
     return null;
   }
 
-  Future<void> _procesarDevolucion() async {
-    if (_estadoActual == 'cancelada') return;
-
-    final confirmar = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Cancelar / Devolución'),
-        content: Text(
-          '¿Confirmas la devolución del ticket ${widget.venta.folio}? El stock será reingresado al inventario.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('No, mantener'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFC62828),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Sí, devolver'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmar != true) return;
-
-    await _db.cancelarVenta(widget.venta.id);
-    if (!mounted) return;
-    setState(() => _estadoActual = 'cancelada');
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Venta cancelada y stock restaurado')),
-    );
-    Navigator.pop(context, true);
-  }
-
   @override
   Widget build(BuildContext context) {
     final venta = widget.venta;
-    final esCancelada = _estadoActual == 'cancelada';
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAF7F8),
@@ -215,14 +184,6 @@ class _DetalleVentaScreenState extends State<DetalleVentaScreen> {
                           ),
                         ),
                         const Divider(height: 24),
-                        _filaResumen('Subtotal', venta.subtotal),
-                        if (venta.descuentoPromos > 0)
-                          _filaResumen(
-                            'Descuento Chula VIP (-10%)',
-                            -venta.descuentoPromos,
-                          ),
-                        _filaResumen('Impuesto IVA (16%)', venta.iva),
-                        const SizedBox(height: 8),
                         _filaResumen('Total', venta.total, esTotal: true),
                       ],
                     ),
@@ -281,20 +242,6 @@ class _DetalleVentaScreenState extends State<DetalleVentaScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                if (!esCancelada)
-                  TextButton.icon(
-                    onPressed: _procesarDevolucion,
-                    style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFFC62828),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    icon: const Icon(Icons.cancel_outlined, size: 19),
-                    label: const Text(
-                      'Cancelar/ Devolución',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
               ],
             ),
     );

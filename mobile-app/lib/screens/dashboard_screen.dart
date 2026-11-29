@@ -1,9 +1,10 @@
 // lib/screens/dashboard_screen.dart
 import 'package:flutter/material.dart';
-import '../data/chulamia_db.dart';
 import '../models/detalle_venta.dart';
 import '../models/producto.dart';
 import '../models/venta.dart';
+import '../services/chulamia_api.dart';
+import '../widgets/avisos.dart';
 import '../widgets/cobros_chart.dart';
 import '../widgets/kpi_card.dart';
 import '../widgets/producto_avatar.dart';
@@ -16,11 +17,14 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  final _db = ChulamiaDb.instancia;
+  final _api = ChulamiaApi.instancia;
   List<Venta> _ventas = [];
   List<Producto> _productos = [];
-  List<DetalleVenta> _masVendidos = [];
+  Dashboard? _dashboard;
   bool _cargando = true;
+
+  List<DetalleVenta> get _masVendidos =>
+      (_dashboard?.topProductos ?? const []).take(5).toList();
 
   @override
   void initState() {
@@ -29,16 +33,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _cargar() async {
-    final ventas = await _db.obtenerVentas();
-    final productos = await _db.obtenerProductos();
-    final top = await _db.obtenerMasVendidos();
-    if (!mounted) return;
-    setState(() {
-      _ventas = ventas;
-      _productos = productos;
-      _masVendidos = top;
-      _cargando = false;
-    });
+    try {
+      final resultados = await Future.wait([
+        _api.obtenerVentas(),
+        _api.obtenerProductos(),
+        _api.obtenerDashboard(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _ventas = resultados[0] as List<Venta>;
+        _productos = resultados[1] as List<Producto>;
+        _dashboard = resultados[2] as Dashboard;
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _cargando = false);
+      mostrarError(context, e);
+    }
   }
 
   String? _fotoDeProducto(String productoId) {
@@ -59,19 +71,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final canceladas =
         _ventas.where((v) => v.estado == 'cancelada').toList();
 
-    final totalVentas =
-        completadas.fold(0.0, (suma, v) => suma + v.total);
-    final ticketPromedio =
-        completadas.isEmpty ? 0.0 : totalVentas / completadas.length;
-    final stockCritico = _productos.where((p) => p.esStockBajo).length;
-    final descuentosVip =
-        completadas.fold(0.0, (suma, v) => suma + v.descuentoPromos);
+    // KPIs calculados por el servidor (mismos que el dashboard web)
+    final totalVentas = _dashboard?.ventasDelDia ?? 0.0;
+    final ticketPromedio = _dashboard?.ticketPromedio ?? 0.0;
+    final stockCritico = _dashboard?.stockCritico ?? 0;
+    final piezas = _dashboard?.piezas ?? 0;
+    final tickets = _dashboard?.tickets ?? 0;
+    final categorias = _dashboard?.categorias ?? const [];
     final montoDevoluciones =
         canceladas.fold(0.0, (suma, v) => suma + v.total);
 
-    double pctTarjeta = 52;
-    double pctEfectivo = 31;
-    double pctTransf = 17;
+    double pctTarjeta = 0;
+    double pctEfectivo = 0;
+    double pctTransf = 0;
 
     if (totalVentas > 0) {
       final sumTarjeta = completadas
@@ -105,7 +117,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: KpiCard(
                 titulo: 'Ventas del día',
                 valor: '\$${totalVentas.toStringAsFixed(2)}',
-                badge: '+12% vs. ayer',
+                subtitulo: '$tickets tickets',
                 icono: Icons.payments_outlined,
               ),
             ),
@@ -135,9 +147,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: KpiCard(
-                titulo: 'Descuentos VIP',
-                valor: '-\$${descuentosVip.toStringAsFixed(2)}',
-                icono: Icons.workspace_premium_outlined,
+                titulo: 'Piezas vendidas',
+                valor: '$piezas',
+                subtitulo: 'hoy',
+                icono: Icons.shopping_bag_outlined,
                 colorAcento: const Color(0xFF6A1B4D),
               ),
             ),
@@ -181,11 +194,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                _barraCategoria('Labiales & Gloss', 0.38),
-                const SizedBox(height: 12),
-                _barraCategoria('Skincare', 0.27),
-                const SizedBox(height: 12),
-                _barraCategoria('Bases & Correctores', 0.18),
+                if (categorias.isEmpty)
+                  const Text(
+                    'Aún no hay ventas registradas hoy.',
+                    style: TextStyle(color: Color(0xFF7A686E)),
+                  )
+                else
+                  for (final (i, c) in categorias.indexed) ...[
+                    if (i > 0) const SizedBox(height: 12),
+                    _barraCategoria(c.nombre, c.porcentaje / 100),
+                  ],
               ],
             ),
           ),
