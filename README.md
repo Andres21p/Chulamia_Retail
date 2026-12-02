@@ -89,13 +89,13 @@ mysql -u root -p < frontend-web/backend/sql/seed.sql
 
 Usuarios que crea el seed:
 
-| Nombre | Email | Rol |
-|---|---|---|
-| Fernanda | `Fer@retail.com` | admin |
-| Gerardo | `Gera@retail.com` | gerente |
-| Soto | `Soto@retail.com` | cajero |
+| ID | Nombre | Email | Contraseña | Rol | Sucursal | Activo |
+|---|---|---|---|---|---|---|
+| 01 | Fernanda | `Fer@retail.com` | `Chulamia2026!` | admin | Plaza La Luna | sí |
+| 02 | Gerardo | `Gera@retail.com` | `Chulamia2026!` | gerente | Plaza La Luna | sí |
+| 03 | Soto | `Soto@retail.com` | `Chulamia2026!` | cajero | Plaza La Luna | sí |
 
-La **contraseña temporal de desarrollo** es la misma para los tres y no está escrita en el repo: **pídela al equipo**.
+> Son credenciales **solo para desarrollo local**. Cámbialas antes de usar el sistema en producción.
 
 Las categorías, los productos y las existencias se dan de alta desde la app.
 
@@ -257,7 +257,7 @@ cd mobile-app && flutter pub get && flutter run
 | `Table 'xxx' already exists` al ejecutar el esquema | La base ya estaba creada. No vuelvas a correr el esquema; si quieres empezar de cero, borra la base con `DROP DATABASE chulamia;` y repite la sección 3. |
 | `Table 'chulamia.xxx' doesn't exist` al cargar el seed | Ejecutaste el seed antes que el esquema. Corre primero `chulamia_mysql.sql`. |
 | La web muestra error de CORS | Vite está corriendo en un puerto distinto de 5173/5174 (ver sección 5). |
-| El login responde "Correo o contraseña incorrectos." | Revisa el email exacto del seed y pide al equipo la contraseña de desarrollo. |
+| El login responde "Correo o contraseña incorrectos." | Revisa el email y la contraseña exactos del seed (sección 3.2). |
 | La app móvil no conecta en un teléfono físico | Usa `--dart-define=API_URL=http://<IP-de-tu-PC>:3000/api` y revisa el firewall. |
 
 ---
